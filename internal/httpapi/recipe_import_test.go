@@ -98,23 +98,3 @@ func TestImportRecipeRequiresSignedInMember(t *testing.T) {
 		t.Fatalf("status = %d, imports %v", response.Code, importer.urls)
 	}
 }
-
-func TestImportRecipeFromBrowserPage(t *testing.T) {
-	db := testDB(t)
-	importer := &fakeImporter{}
-	handler := importHandler(t, db, seedUser(t, db, "Pat Example"), importer)
-	body := `{"page":{"url":"https://www.allrecipes.com/recipe/277194/turkish-eggs-cilbir/","jsonLd":["{\"@type\":\"Recipe\",\"name\":\"Turkish Eggs\",\"recipeIngredient\":[\"2 eggs\"],\"publisher\":{\"name\":\"Allrecipes\"}}"]}}`
-	response := request(t, handler, http.MethodPost, importPath(), body)
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
-	}
-	draft := decodeObject(t, response)
-	if draft["name"] != "Turkish Eggs" || draft["source"].(map[string]any)["attribution"] != "Allrecipes" || len(importer.urls) != 0 {
-		t.Fatalf("draft = %#v, fetched %v", draft, importer.urls)
-	}
-
-	both := request(t, handler, http.MethodPost, importPath(), `{"url":"https://example.com/x","page":{"url":"https://example.com/x","jsonLd":[]}}`)
-	if both.Code != http.StatusBadRequest {
-		t.Fatalf("url and page status = %d", both.Code)
-	}
-}

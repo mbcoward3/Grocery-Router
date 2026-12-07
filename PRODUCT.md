@@ -62,9 +62,8 @@ store-ordered grocery checklist.
   last list in History and to starting a new plan.
 - **Recipes** (`/recipes`). Every verified recipe alphabetically, with instant name search (kept in
   the URL, so returning from a recipe keeps it), time and yield, "add to plan", and **New recipe**.
-- **New recipe** (`/recipes/new`). Import from a link, receive a recipe sent from the browser
-  (Send to Grocery Router, with its bookmarklet and iPhone Shortcut setup on this screen), or
-  **Enter by hand**; all continue in the Recipe edit screen, and nothing is stored until Save (§9).
+- **New recipe** (`/recipes/new`). Import from a link or **Enter by hand**; both continue in the
+  Recipe edit screen, and nothing is stored until Save (§9).
 - **History** (`/history`). Past plans, newest first, with meal and checked-grocery counts. A past
   plan shows its meals and its retained checklist (checked, unchecked, removed, manual, and
   adjusted rows), and offers **Reopen this plan** (§4).
@@ -188,9 +187,6 @@ recipe occurrence and ingredient. `internal/database/migrations/` is the schema 
   `recipeIngredient` (text only), and the steps. Nothing is stored. The member picks each line's
   grocery item and amount; nothing is inferred from the text. A refused or failed fetch, or a page
   with no recipe data, says why and offers entering by hand with the link kept as the source.
-- **Sending from the browser.** For sites that refuse the server (Allrecipes), the bookmarklet or
-  Shortcut reads the page's JSON-LD in the member's browser and opens `/recipes/new#import=…`;
-  the app posts it as `page: {url, jsonLd}` and the server reads it without fetching anything.
 
 ## 10. Stack and commands
 

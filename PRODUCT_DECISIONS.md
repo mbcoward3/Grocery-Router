@@ -1097,9 +1097,8 @@ by a household before they apply.
 **Decision:** A member adds a household recipe in the app, either by importing a recipe page's
 Schema.org data from a link or by entering it by hand. Both fill the Recipe edit screen, and the
 member's save is the review. Import fetches one page with the catalog's safe fetcher and stores
-nothing until the save. For sites that refuse the server, a bookmarklet or iPhone Shortcut sends
-the page's recipe data from the member's own browser instead. The member picks each line's grocery
-item and amount; nothing is inferred from the line text.
+nothing until the save. The member picks each line's grocery item and amount; nothing is inferred
+from the line text.
 
 **Why:** Recipes can only be added through repository Markdown, which loads into an empty database
 only, so the running household cannot add any. Typing a whole recipe is slow, and most recipe sites

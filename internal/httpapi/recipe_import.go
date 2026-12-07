@@ -18,16 +18,8 @@ func WithRecipeImporter(importer RecipeImporter) Option {
 	return func(server *Server) { server.importer = importer }
 }
 
-// recipeImportRequest names a page to fetch (url), or carries the recipe data a member's browser
-// read from the page they have open (page). Exactly one is set.
 type recipeImportRequest struct {
-	URL  *string           `json:"url"`
-	Page *recipeImportPage `json:"page"`
-}
-
-type recipeImportPage struct {
-	URL    string   `json:"url"`
-	JSONLD []string `json:"jsonLd"`
+	URL string `json:"url"`
 }
 
 type recipeImportResponse struct {
@@ -51,8 +43,8 @@ type importSource struct {
 	URL         *string `json:"url"`
 }
 
-// importRecipe returns a recipe page as an unsaved draft (RECIPE_LIBRARY_SPEC §3.9): fetched
-// from its link, or read from the recipe data the member's browser sent. Nothing is stored.
+// importRecipe fetches one recipe page and returns it as an unsaved draft
+// (RECIPE_LIBRARY_SPEC §3.9). Nothing is stored.
 func (server *Server) importRecipe(response http.ResponseWriter, request *http.Request) {
 	if _, ok := server.signedInUser(response, request); !ok {
 		return
@@ -61,20 +53,11 @@ func (server *Server) importRecipe(response http.ResponseWriter, request *http.R
 	if !decodeJSON(response, request, &input) {
 		return
 	}
-	var draft recipeimport.Draft
-	var err error
-	switch {
-	case (input.URL == nil) == (input.Page == nil):
-		writeError(response, http.StatusBadRequest, "invalid_request", "Send either url or page.")
-		return
-	case input.Page != nil:
-		draft, err = recipeimport.FromPage(input.Page.URL, input.Page.JSONLD)
-	case server.importer == nil:
+	if server.importer == nil {
 		writeInternalError(response, request, errors.New("recipe import is not configured"))
 		return
-	default:
-		draft, err = server.importer.Import(request.Context(), *input.URL)
 	}
+	draft, err := server.importer.Import(request.Context(), input.URL)
 	var importErr *recipeimport.Error
 	switch {
 	case errors.As(err, &importErr):
