@@ -44,6 +44,7 @@ type Server struct {
 	now         Clock
 	authorize   AuthorizeHousehold
 	currentUser CurrentUser
+	importer    RecipeImporter
 	handler     http.Handler
 }
 
@@ -64,6 +65,7 @@ func New(db *sql.DB, weeks *week.Service, clock Clock, authorize AuthorizeHouseh
 	mux.Handle("GET /api/v2/households/{householdID}/recipes/{recipeID}", server.guard(http.HandlerFunc(server.getRecipe)))
 	mux.Handle("PUT /api/v2/households/{householdID}/recipes/{recipeID}", server.guard(http.HandlerFunc(server.editRecipe)))
 	mux.Handle("POST /api/v2/households/{householdID}/recipes", server.guard(http.HandlerFunc(server.createRecipe)))
+	mux.Handle("POST /api/v2/households/{householdID}/recipes/import", server.guard(http.HandlerFunc(server.importRecipe)))
 	mux.Handle("GET /api/v2/households/{householdID}/week/current", server.guard(http.HandlerFunc(server.currentWeek)))
 	mux.Handle("GET /api/v2/households/{householdID}/weeks/history", server.guard(http.HandlerFunc(server.weekHistory)))
 	mux.Handle("GET /api/v2/households/{householdID}/weeks/history/{weekID}", server.guard(http.HandlerFunc(server.historicalWeek)))

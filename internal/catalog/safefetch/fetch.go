@@ -155,6 +155,7 @@ func KindOf(err error) ErrorKind {
 
 // Client performs safe fetches. The zero value is not usable; use New.
 type Client struct {
+	contact   string
 	userAgent string
 	resolver  Resolver
 	dialer    Dialer
@@ -178,9 +179,19 @@ func WithTLSConfig(config *tls.Config) Option { return func(c *Client) { c.tlsCo
 // WithClock replaces the clock used for timestamps.
 func WithClock(clk clock.Clock) Option { return func(c *Client) { c.clock = clk } }
 
+// WithPurpose replaces "catalog acquisition" in the user agent, for fetches made for another
+// reason, such as a member importing one recipe page.
+func WithPurpose(purpose string) Option {
+	return func(c *Client) { c.userAgent = userAgent(purpose, c.contact) }
+}
+
 // UserAgent returns the user agent naming Grocery Router and a contact address.
 func UserAgent(contact string) string {
-	return ProductToken + "/1.0 (catalog acquisition; +" + contact + ")"
+	return userAgent("catalog acquisition", contact)
+}
+
+func userAgent(purpose, contact string) string {
+	return ProductToken + "/1.0 (" + purpose + "; +" + contact + ")"
 }
 
 // New returns a Client whose user agent names contact (the public support
@@ -191,6 +202,7 @@ func New(contact string, options ...Option) (*Client, error) {
 		return nil, fmt.Errorf("contact address %q is empty or contains forbidden characters", contact)
 	}
 	client := &Client{
+		contact:   contact,
 		userAgent: UserAgent(contact),
 		resolver:  net.DefaultResolver,
 		dialer:    &net.Dialer{Timeout: 10 * time.Second},

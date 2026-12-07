@@ -15,9 +15,11 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/mbcoward3/grocery-router/internal/auth"
+	"github.com/mbcoward3/grocery-router/internal/catalog/safefetch"
 	"github.com/mbcoward3/grocery-router/internal/database"
 	"github.com/mbcoward3/grocery-router/internal/httpapi"
 	"github.com/mbcoward3/grocery-router/internal/ingest"
+	"github.com/mbcoward3/grocery-router/internal/recipeimport"
 	"github.com/mbcoward3/grocery-router/internal/tenant"
 	"github.com/mbcoward3/grocery-router/internal/trueup"
 	"github.com/mbcoward3/grocery-router/internal/week"
@@ -308,10 +310,14 @@ func serve(databasePath, address, webRoot string, authConfig auth.Config) error 
 	defer db.Close()
 
 	weekService := week.NewService(db, nil)
+	fetcher, err := safefetch.New(authConfig.Origin.String(), safefetch.WithPurpose("recipe import"))
+	if err != nil {
+		return err
+	}
 	api := httpapi.New(db, weekService, nil, auth.AuthorizeHousehold, httpapi.WithCurrentUser(func(ctx context.Context) (string, bool) {
 		session, ok := auth.SessionFromContext(ctx)
 		return session.User.ID, ok
-	}))
+	}), httpapi.WithRecipeImporter(recipeimport.New(fetcher)))
 	provider, err := auth.NewGoogleProvider(context.Background(), authConfig)
 	if err != nil {
 		return err
