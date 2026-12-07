@@ -155,6 +155,7 @@ type Querier interface {
 	// Opens a persistent pause. Returns 0 rows affected when the site is already paused; the first
 	// open pause and its reason are kept.
 	PauseIngestSite(ctx context.Context, arg PauseIngestSiteParams) (int64, error)
+	RecipeKeyTaken(ctx context.Context, arg RecipeKeyTakenParams) (bool, error)
 	RecipeNameTaken(ctx context.Context, arg RecipeNameTakenParams) (bool, error)
 	// After a recipe edit, the open plan's occurrences of it show the edited fields. Callers pass
 	// only the open plan's week; past plans keep their snapshots.

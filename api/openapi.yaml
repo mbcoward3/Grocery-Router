@@ -44,6 +44,72 @@ paths:
                     items: { $ref: "#/components/schemas/RecipeSummary" }
         "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      operationId: createRecipe
+      summary: Add a household recipe.
+      description: >-
+        Creates a household recipe from content entered by hand or imported from a link, with the
+        same validation as an edit. The save is the household's approval: the recipe is created
+        verified by the signed-in member and is selectable at once. Its key is its name's slug,
+        made unique within the household. Invalid content creates nothing and returns 422 naming
+        each rejected field.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecipeCreate" }
+      responses:
+        "201":
+          description: The new recipe.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecipeDetail" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: The content was rejected; nothing was stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvalidRecipe" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /households/{householdID}/recipes/import:
+    parameters:
+      - $ref: "#/components/parameters/HouseholdID"
+    post:
+      operationId: importRecipe
+      summary: Read a recipe page into an unsaved draft.
+      description: >-
+        Fetches one public HTTPS page and reads its Schema.org recipe data into a draft for the
+        Recipe edit screen. Nothing is stored. Ingredient lines carry only their text: the member
+        picks each line's grocery item and amount before saving with createRecipe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [url]
+              properties:
+                url: { type: string }
+      responses:
+        "200":
+          description: The unsaved draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecipeImport" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: >-
+            The page could not be imported: invalid_url, fetch_refused (the site refused or the
+            address is not public), fetch_failed, or no_recipe. The message says why.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIError" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /households/{householdID}/recipes/{recipeID}:
     parameters:
       - $ref: "#/components/parameters/HouseholdID"
@@ -608,31 +674,88 @@ components:
         unattended: { $ref: "#/components/schemas/DurationRange" }
         ingredientSections:
           type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [name, ingredients]
-            properties:
-              name: { type: string }
-              ingredients:
-                type: array
-                items: { $ref: "#/components/schemas/RecipeIngredientEdit" }
+          items: { $ref: "#/components/schemas/RecipeIngredientSectionEdit" }
         instructionSections:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeInstructionSectionEdit" }
+    RecipeIngredientSectionEdit:
+      type: object
+      additionalProperties: false
+      required: [name, ingredients]
+      properties:
+        name: { type: string }
+        ingredients:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeIngredientEdit" }
+    RecipeInstructionSectionEdit:
+      type: object
+      additionalProperties: false
+      required: [name, steps]
+      properties:
+        name: { type: string }
+        steps:
           type: array
           items:
             type: object
             additionalProperties: false
+            required: [instruction]
+            properties:
+              instruction: { type: string }
+    RecipeCreate:
+      type: object
+      additionalProperties: false
+      description: >-
+        A new recipe's complete content, as RecipeEdit, plus its source. A null source or blank
+        attribution names the household; a link is recorded as checked today.
+      required: [name, imageUrl, yield, handsOn, unattended, ingredientSections, instructionSections, source]
+      properties:
+        name: { type: string }
+        imageUrl: { type: [string, "null"] }
+        yield: { type: [string, "null"] }
+        handsOn: { $ref: "#/components/schemas/DurationRange" }
+        unattended: { $ref: "#/components/schemas/DurationRange" }
+        ingredientSections:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeIngredientSectionEdit" }
+        instructionSections:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeInstructionSectionEdit" }
+        source:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/RecipeImportSource"
+    RecipeImportSource:
+      type: object
+      additionalProperties: false
+      required: [attribution, url]
+      properties:
+        attribution: { type: [string, "null"] }
+        url: { type: [string, "null"] }
+    RecipeImport:
+      type: object
+      required: [name, imageUrl, yield, handsOn, unattended, ingredientLines, instructionSections, source]
+      description: An unsaved draft read from a recipe page. Times are whole minutes; absent values are null.
+      properties:
+        name: { type: string }
+        imageUrl: { type: [string, "null"] }
+        yield: { type: [string, "null"] }
+        handsOn: { $ref: "#/components/schemas/DurationRange" }
+        unattended: { $ref: "#/components/schemas/DurationRange" }
+        ingredientLines:
+          type: array
+          description: Each recipeIngredient line as written.
+          items: { type: string }
+        instructionSections:
+          type: array
+          items:
+            type: object
             required: [name, steps]
             properties:
               name: { type: string }
               steps:
                 type: array
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [instruction]
-                  properties:
-                    instruction: { type: string }
+                items: { type: string }
+        source: { $ref: "#/components/schemas/RecipeImportSource" }
     RecipeIngredientEdit:
       type: object
       additionalProperties: false

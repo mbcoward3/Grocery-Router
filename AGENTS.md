@@ -11,8 +11,8 @@ Read in this order:
 4. `SUBSTITUTIONS_SPEC.md` for household substitution groups (approved direction,
    documentation only; implementation not authorized)
 5. `RECIPE_LIBRARY_SPEC.md` for the recipe library: following shared catalog recipes and
-   editing household recipes in the app (approved; delivery steps 1–2 authorized, steps 3–4
-   follow its §4 gates)
+   editing household recipes in the app (approved; delivery steps 1, 2 and 2b authorized, steps
+   3–4 follow its §4 gates)
 6. `UP_NEXT.md`
 7. `PRODUCT_DECISIONS.md` for rationale
 

@@ -1322,6 +1322,24 @@ func (q *Queries) MarkRecipeReviewable(ctx context.Context, arg MarkRecipeReview
 	return i, err
 }
 
+const recipeKeyTaken = `-- name: RecipeKeyTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM recipes WHERE household_id = $1 AND key = $2
+)
+`
+
+type RecipeKeyTakenParams struct {
+	HouseholdID string `db:"household_id" json:"household_id"`
+	Key         string `db:"key" json:"key"`
+}
+
+func (q *Queries) RecipeKeyTaken(ctx context.Context, arg RecipeKeyTakenParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, recipeKeyTaken, arg.HouseholdID, arg.Key)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const recipeNameTaken = `-- name: RecipeNameTaken :one
 SELECT EXISTS (
     SELECT 1 FROM recipes

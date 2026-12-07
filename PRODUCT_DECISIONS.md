@@ -75,7 +75,7 @@ and exists only to recover nuance. D036 supersedes earlier SQLite-specific decis
 | D053 | A household can place a known item in its own store section | Active |
 | D054 | Amounts in different units are shown side by side, not converted | Active |
 | D055 | A recipe library of followed catalog recipes and editable household recipes | Approved (not yet implemented) |
-| D056 | Members add household recipes from a link or by hand | Proposed |
+| D056 | Members add household recipes from a link or by hand | Active |
 
 ---
 
@@ -1091,7 +1091,7 @@ by a household before they apply.
 
 ## D056 - Members add household recipes from a link or by hand
 
-**Status:** Proposed 2026-12-07; awaiting owner approval
+**Status:** Approved by the owner on 2026-12-07
 ([`RECIPE_LIBRARY_SPEC.md`](RECIPE_LIBRARY_SPEC.md) §3.9, delivery step 2b)
 
 **Decision:** A member adds a household recipe in the app, either by importing a recipe page's

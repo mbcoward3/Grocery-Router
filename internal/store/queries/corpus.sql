@@ -251,3 +251,8 @@ SELECT EXISTS (
     SELECT 1 FROM recipes
     WHERE household_id = sqlc.arg(household_id) AND name = sqlc.arg(name) AND id <> sqlc.arg(id)
 );
+
+-- name: RecipeKeyTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM recipes WHERE household_id = sqlc.arg(household_id) AND key = sqlc.arg(key)
+);

@@ -73,12 +73,8 @@ func (server *Server) editRecipe(response http.ResponseWriter, request *http.Req
 	if !ok {
 		return
 	}
-	var userID string
-	if server.currentUser != nil {
-		userID, ok = server.currentUser(request.Context())
-	}
-	if !ok || userID == "" {
-		writeError(response, http.StatusUnauthorized, "authentication_required", "Sign in is required.")
+	userID, ok := server.signedInUser(response, request)
+	if !ok {
 		return
 	}
 	var input recipeEditRequest

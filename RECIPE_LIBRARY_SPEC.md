@@ -2,8 +2,8 @@
 
 Status: **approved by the owner on 2026-11-14** (#55, revision 2). Delivery steps 1 (#56) and 2
 (#57) are authorized; steps 3 and 4 are authorized only once the catalog slices they need exist
-(§4). **Revision 3 (proposed 2026-12-07, awaiting owner approval)** adds §3.9, adding a household
-recipe from a link or by hand, as delivery step 2b. Direction approved by the owner on
+(§4). **Revision 3, approved by the owner on 2026-12-07,** adds §3.9, adding a household recipe
+from a link or by hand, as delivery step 2b, which is authorized. Direction approved by the owner on
 2026-11-12: catalog fixes flow to households unless a household edits the recipe, the family's 24
 starter recipes stay household recipes, and household edits apply without a second approval.
 Reconfirmed by the owner on 2026-11-14: catalog recipes are templates only the pipeline changes,
@@ -115,7 +115,7 @@ Suggestions and the rules for which catalog recipes a household is offered (D043
 signup, merging duplicate household items (aliases in `corpus/item-reviews.yaml`), sharing a
 household's own recipe with others, and edit history beyond History snapshots.
 
-### 3.9 Adding a household recipe (revision 3, proposed)
+### 3.9 Adding a household recipe (revision 3)
 
 A member adds a recipe to the household in the app, either **from a link** or **by hand**. Both
 end in the Recipe edit screen, and the member's save is the review, as for an edit (§3.3). This
@@ -187,8 +187,8 @@ refreshing an existing recipe from its link (UP_NEXT "Subsequent source refresh"
    (owner, 2026-11-14). Archiving a household recipe is its own small issue after #57.
 
    - **2b. Adding household recipes** (§3.9): the create and import endpoints, **New recipe** on
-     the Recipes screen, and the editor's create mode. Its own issue, authorized when the owner
-     approves revision 3. Needs no catalog slice.
+     the Recipes screen, and the editor's create mode. Authorized with revision 3 (owner,
+     2026-12-07). Needs no catalog slice.
 
 3. **Item mapping** (§3.2): `catalog_item_key`, the proposing command, and aggregation by resolved
    identity. Needs catalog slice 3 items to exist.

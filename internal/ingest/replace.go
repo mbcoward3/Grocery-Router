@@ -61,23 +61,8 @@ func ReplaceRecipe(ctx context.Context, queries *store.Queries, householdID stri
 			return store.Recipe{}, err
 		}
 	}
-	content, newItems, err := resolveItems(ctx, queries, householdID, content, edit.Items)
-	var problems validationErrors
-	var contentErr *ContentError
-	if errors.As(err, &contentErr) {
-		problems = contentErr.Fields
-	} else if err != nil {
-		return store.Recipe{}, err
-	}
-	// Recipe names are unique within a household.
-	taken, err := queries.RecipeNameTaken(ctx, store.RecipeNameTakenParams{HouseholdID: householdID, Name: content.Name, ID: recipeID})
+	content, newItems, err := prepareContent(ctx, queries, householdID, recipeID, content, edit.Items)
 	if err != nil {
-		return store.Recipe{}, err
-	}
-	if taken {
-		problems = append(validationErrors{{Path: "name", Message: fmt.Sprintf("another recipe is already called %q", content.Name)}}, problems...)
-	}
-	if err := problems.err(); err != nil {
 		return store.Recipe{}, err
 	}
 
@@ -111,7 +96,85 @@ func ReplaceRecipe(ctx context.Context, queries *store.Queries, householdID stri
 	if err := queries.DeleteRecipeReviewFlags(ctx, recipeID); err != nil {
 		return store.Recipe{}, err
 	}
+	return writeVerifiedContent(ctx, queries, householdID, recipeID, content, newItems, edit)
+}
 
+// CreateRecipe adds a household recipe inside the caller's transaction (RECIPE_LIBRARY_SPEC
+// §3.9). It takes the same edit as ReplaceRecipe, with Content.Source required, and the same
+// validation: invalid content returns a *ContentError and writes nothing. The recipe's key is
+// its name's slug, made unique within the household with -2, -3 and so on. It is created
+// verified with verified_at = edit.Now and verified_by = edit.VerifiedBy.
+func CreateRecipe(ctx context.Context, queries *store.Queries, householdID string, edit RecipeEdit) (store.Recipe, error) {
+	content, newItems, err := prepareContent(ctx, queries, householdID, 0, edit.Content, edit.Items)
+	if err != nil {
+		return store.Recipe{}, err
+	}
+	key, err := freeRecipeKey(ctx, queries, householdID, content.Name)
+	if err != nil {
+		return store.Recipe{}, err
+	}
+	recipe, err := queries.CreateDraftRecipe(ctx, store.CreateDraftRecipeParams{
+		HouseholdID:          householdID,
+		Key:                  key,
+		Name:                 content.Name,
+		ImageUrl:             nullString(content.ImageURL),
+		YieldText:            nullString(content.Yield),
+		HandsOnMinMinutes:    durationMinimum(content.HandsOn),
+		HandsOnMaxMinutes:    durationMaximum(content.HandsOn),
+		UnattendedMinMinutes: durationMinimum(content.Unattended),
+		UnattendedMaxMinutes: durationMaximum(content.Unattended),
+	})
+	if err != nil {
+		return store.Recipe{}, err
+	}
+	return writeVerifiedContent(ctx, queries, householdID, recipe.ID, content, newItems, edit)
+}
+
+// freeRecipeKey returns the slug of name, or of "recipe" when the name has no letter or digit,
+// suffixed -2, -3 and so on until the household has no recipe with that key.
+func freeRecipeKey(ctx context.Context, queries *store.Queries, householdID, name string) (string, error) {
+	base := GroceryItemKey(name)
+	if base == "" {
+		base = "recipe"
+	}
+	for suffix := 1; ; suffix++ {
+		key := base
+		if suffix > 1 {
+			key = fmt.Sprintf("%s-%d", base, suffix)
+		}
+		taken, err := queries.RecipeKeyTaken(ctx, store.RecipeKeyTakenParams{HouseholdID: householdID, Key: key})
+		if err != nil || !taken {
+			return key, err
+		}
+	}
+}
+
+// prepareContent resolves every line's grocery item and validates the content and the name's
+// uniqueness against the household's other recipes (recipeID 0 for a new recipe). It reads but
+// never writes; problems return a *ContentError.
+func prepareContent(ctx context.Context, queries *store.Queries, householdID string, recipeID int64, content RecipeContent, choices [][]ItemChoice) (RecipeContent, []newItem, error) {
+	content, newItems, err := resolveItems(ctx, queries, householdID, content, choices)
+	var problems validationErrors
+	var contentErr *ContentError
+	if errors.As(err, &contentErr) {
+		problems = contentErr.Fields
+	} else if err != nil {
+		return content, nil, err
+	}
+	// Recipe names are unique within a household.
+	taken, err := queries.RecipeNameTaken(ctx, store.RecipeNameTakenParams{HouseholdID: householdID, Name: content.Name, ID: recipeID})
+	if err != nil {
+		return content, nil, err
+	}
+	if taken {
+		problems = append(validationErrors{{Path: "name", Message: fmt.Sprintf("another recipe is already called %q", content.Name)}}, problems...)
+	}
+	return content, newItems, problems.err()
+}
+
+// writeVerifiedContent creates the edit's new grocery items, writes the draft recipe's sources,
+// sections and steps, and verifies it: a member's save is the household's approval.
+func writeVerifiedContent(ctx context.Context, queries *store.Queries, householdID string, recipeID int64, content RecipeContent, newItems []newItem, edit RecipeEdit) (store.Recipe, error) {
 	cache := newContentCache()
 	for _, item := range newItems {
 		created, err := queries.CreateGroceryItem(ctx, store.CreateGroceryItemParams{
