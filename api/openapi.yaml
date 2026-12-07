@@ -733,7 +733,7 @@ components:
         url: { type: [string, "null"] }
     RecipeImport:
       type: object
-      required: [name, imageUrl, yield, handsOn, unattended, ingredientLines, instructionSections, source]
+      required: [name, imageUrl, yield, handsOn, unattended, ingredients, instructionSections, source]
       description: An unsaved draft read from a recipe page. Times are whole minutes; absent values are null.
       properties:
         name: { type: string }
@@ -741,10 +741,22 @@ components:
         yield: { type: [string, "null"] }
         handsOn: { $ref: "#/components/schemas/DurationRange" }
         unattended: { $ref: "#/components/schemas/DurationRange" }
-        ingredientLines:
+        ingredients:
           type: array
-          description: Each recipeIngredient line as written.
-          items: { type: string }
+          description: >-
+            Each recipeIngredient line as written, with what the server read from it: a proposal
+            the member reviews. groceryItemId names a household item whose name matches itemName.
+          items:
+            type: object
+            required: [sourceText, quantity, preparation, optional, itemName, groceryItemId, groceryItem]
+            properties:
+              sourceText: { type: string }
+              quantity: { $ref: "#/components/schemas/RecipeQuantity" }
+              preparation: { type: [string, "null"] }
+              optional: { type: boolean }
+              itemName: { type: string, description: "The line's item as written, for searching grocery items." }
+              groceryItemId: { type: [integer, "null"] }
+              groceryItem: { type: [string, "null"] }
         instructionSections:
           type: array
           items:

@@ -57,7 +57,7 @@ scope requires a new phase with its own acceptance criteria.
 
 - **Recipe onboarding UI.** Adding from a link or by hand is specified in
   `RECIPE_LIBRARY_SPEC.md` §3.9 (approved). Still deferred: pasted and photographed recipes, and
-  proposing each line's grocery item and amount from its text.
+  proposing a grocery item beyond an exact name match (fuzzy or catalog matching).
 - **Source editing.** The recipe editor (#57) changes everything but a recipe's source; edit the
   source relationship, attribution, and link from the application too.
 - **Agent-assisted onboarding.** Package true-up rules, fixtures, and context as SDK/ADK

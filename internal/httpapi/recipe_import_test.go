@@ -39,7 +39,7 @@ func TestImportRecipeReturnsDraftAndStoresNothing(t *testing.T) {
 	fifteen := int64(15)
 	importer := &fakeImporter{draft: recipeimport.Draft{
 		Name: "Simple Chili", Yield: "8 servings", HandsOnMinutes: &fifteen,
-		IngredientLines:     []string{"1 pound ground beef"},
+		IngredientLines:     []string{"1 pound ground beef", "2 large eggs, beaten", "1 (15 ounce) can kidney beans", "salt to taste"},
 		InstructionSections: []recipeimport.Section{{Name: "Method", Steps: []string{"Brown the beef."}}},
 		Attribution:         "Example Recipes", URL: "https://www.example-recipes.com/chili/",
 	}}
@@ -54,8 +54,27 @@ func TestImportRecipeReturnsDraftAndStoresNothing(t *testing.T) {
 		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
 	}
 	draft := decodeObject(t, response)
-	if draft["name"] != "Simple Chili" || draft["imageUrl"] != nil || draft["ingredientLines"].([]any)[0] != "1 pound ground beef" {
+	if draft["name"] != "Simple Chili" || draft["imageUrl"] != nil {
 		t.Fatalf("draft = %#v", draft)
+	}
+	ingredients := draft["ingredients"].([]any)
+	beef := ingredients[0].(map[string]any)
+	if beef["sourceText"] != "1 pound ground beef" || beef["itemName"] != "ground beef" || beef["groceryItemId"] == nil {
+		t.Fatalf("beef = %#v", beef)
+	}
+	if quantity := beef["quantity"].(map[string]any); quantity["kind"] != "exact" || quantity["amount"] != "1" || quantity["unit"] != "lb" {
+		t.Fatalf("beef quantity = %#v", quantity)
+	}
+	eggs := ingredients[1].(map[string]any)
+	if eggs["itemName"] != "eggs" || eggs["preparation"] != "beaten" || eggs["groceryItem"] == nil {
+		t.Fatalf("eggs = %#v", eggs)
+	}
+	beans := ingredients[2].(map[string]any)["quantity"].(map[string]any)
+	if pkg := beans["package"].(map[string]any); pkg["type"] != "can" || pkg["size"] != "15" || pkg["unit"] != "oz" || beans["unit"] != nil {
+		t.Fatalf("beans quantity = %#v", beans)
+	}
+	if salt := ingredients[3].(map[string]any); salt["quantity"].(map[string]any)["kind"] != "unspecified" {
+		t.Fatalf("salt = %#v", salt)
 	}
 	if handsOn := draft["handsOn"].(map[string]any); handsOn["minimumMinutes"] != 15.0 || handsOn["maximumMinutes"] != 15.0 {
 		t.Fatalf("handsOn = %#v", handsOn)

@@ -185,8 +185,10 @@ recipe occurrence and ingredient. `internal/database/migrations/` is the schema 
   catalog's safe fetcher, asking as the member's browser would (their browser name and a
   browser's headers; the catalog crawler never does), and reads its first Schema.org recipe into an unsaved draft: name, image,
   yield, hands-on time from `prepTime`, unattended time from `cookTime`, one ingredient line per
-  `recipeIngredient` (text only), and the steps. Nothing is stored. The member picks each line's
-  grocery item and amount; nothing is inferred from the text. A refused or failed fetch, or a page
+  `recipeIngredient`, and the steps. Each line's amount, unit or package, preparation and
+  "optional" are read from its text, and it names a household grocery item only on an exact name
+  match; otherwise the item search starts from the name as written. Nothing is stored, and the
+  member reviews every line before saving. A refused or failed fetch, or a page
   with no recipe data, says why and offers entering by hand with the link kept as the source.
 
 ## 10. Stack and commands

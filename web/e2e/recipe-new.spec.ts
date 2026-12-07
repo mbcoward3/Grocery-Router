@@ -18,7 +18,10 @@ async function setup(page: Page) {
       return route.fulfill({ json: {
         name: 'Simple Chili', imageUrl: null, yield: '8 servings',
         handsOn: { minimumMinutes: 15, maximumMinutes: 15 }, unattended: { minimumMinutes: 90, maximumMinutes: 90 },
-        ingredientLines: ['1 pound ground beef'],
+        ingredients: [{
+          sourceText: '1 pound ground beef', quantity: { kind: 'exact', amount: '1', maximum: null, unit: 'lb', package: null },
+          preparation: null, optional: false, itemName: 'ground beef', groceryItemId: null, groceryItem: null,
+        }],
         instructionSections: [{ name: 'Method', steps: ['Brown the beef.', 'Simmer for an hour.'] }],
         source: { attribution: 'Example Recipes', url: 'https://www.example.com/chili' },
       } })
@@ -62,12 +65,13 @@ test('importing a link fills the editor, and the edited recipe is saved', async 
   const line = page.getByRole('group', { name: 'Ingredient 1' })
   await expect(line.getByLabel('As written')).toHaveValue('1 pound ground beef')
 
-  // Edit a step, then pick the line's item and amount.
+  // The amount arrives read from the line, and the item search starts from its name.
+  await expect(line.getByRole('textbox', { name: 'Amount', exact: true })).toHaveValue('1')
+  await expect(line.getByLabel('Unit')).toHaveValue('lb')
+  await expect(line.getByRole('combobox', { name: 'Grocery item' })).toHaveValue('ground beef')
   await page.getByRole('textbox', { name: 'Step 2' }).fill('Simmer for 90 minutes.')
-  await line.getByRole('combobox', { name: 'Grocery item' }).fill('beef')
+  await line.getByRole('combobox', { name: 'Grocery item' }).focus()
   await line.getByRole('option', { name: /Ground beef/ }).click()
-  await line.getByRole('textbox', { name: 'Amount', exact: true }).fill('1')
-  await line.getByLabel('Unit').selectOption('lb')
   await page.getByRole('button', { name: 'Save recipe' }).click()
 
   await expect(page).toHaveURL(/\/recipes\/30$/)

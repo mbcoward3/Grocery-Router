@@ -42,6 +42,8 @@ export interface LineDraft {
   displayNote: string
   onGroceryList: boolean
   item: ItemChoice
+  /** An imported line's item as written, to start the grocery item search with. */
+  itemHint?: string
 }
 
 export interface IngredientSectionDraft { key: string; name: string; lines: LineDraft[] }
@@ -78,6 +80,18 @@ export function emptyLine(): LineDraft {
   }
 }
 
+function quantityDraft(quantity: RecipeQuantity): QuantityDraft {
+  return {
+    kind: quantity.kind,
+    amount: quantity.amount ?? '',
+    maximum: quantity.maximum ?? '',
+    measure: quantity.package ? 'package' : quantity.unit ?? 'each',
+    packageType: quantity.package?.type ?? '',
+    packageSize: quantity.package?.size ?? '',
+    packageUnit: quantity.package?.unit ?? '',
+  }
+}
+
 const minutesText = (value: number | null) => (value === null ? '' : String(value))
 
 export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
@@ -96,15 +110,7 @@ export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
       lines: section.ingredients.map((ingredient) => ({
         key: draftKey(),
         sourceText: ingredient.sourceText,
-        quantity: {
-          kind: ingredient.quantity.kind,
-          amount: ingredient.quantity.amount ?? '',
-          maximum: ingredient.quantity.maximum ?? '',
-          measure: ingredient.quantity.package ? 'package' : ingredient.quantity.unit ?? 'each',
-          packageType: ingredient.quantity.package?.type ?? '',
-          packageSize: ingredient.quantity.package?.size ?? '',
-          packageUnit: ingredient.quantity.package?.unit ?? '',
-        },
+        quantity: quantityDraft(ingredient.quantity),
         preparation: ingredient.preparation ?? '',
         optional: ingredient.optional,
         displayNote: ingredient.displayNote ?? '',
@@ -132,8 +138,9 @@ export function emptyDraft(): RecipeDraft {
 }
 
 /**
- * A draft from an imported page. Each ingredient line keeps its text as written; its grocery
- * item and amount are left for the member, since nothing is inferred from the text.
+ * A draft from an imported page. Each ingredient line keeps its text as written, with the
+ * amount, preparation and grocery item the server read from it for the member to review. A line
+ * without a matching household item starts its item search from the name as written.
  */
 export function draftFromImport(imported: RecipeImport): RecipeDraft {
   const blank = emptyDraft()
@@ -145,9 +152,19 @@ export function draftFromImport(imported: RecipeImport): RecipeDraft {
     handsOnMax: minutesText(imported.handsOn.maximumMinutes),
     unattendedMin: minutesText(imported.unattended.minimumMinutes),
     unattendedMax: minutesText(imported.unattended.maximumMinutes),
-    ingredientSections: imported.ingredientLines.length === 0
+    ingredientSections: imported.ingredients.length === 0
       ? blank.ingredientSections
-      : [{ key: draftKey(), name: 'Ingredients', lines: imported.ingredientLines.map((sourceText) => ({ ...emptyLine(), sourceText })) }],
+      : [{ key: draftKey(), name: 'Ingredients', lines: imported.ingredients.map((ingredient) => ({
+        ...emptyLine(),
+        sourceText: ingredient.sourceText,
+        quantity: quantityDraft(ingredient.quantity),
+        preparation: ingredient.preparation ?? '',
+        optional: ingredient.optional,
+        item: ingredient.groceryItemId === null
+          ? { kind: 'none' }
+          : { kind: 'existing', id: ingredient.groceryItemId, name: ingredient.groceryItem ?? ingredient.itemName },
+        itemHint: ingredient.itemName,
+      })) }],
     instructionSections: imported.instructionSections.length === 0
       ? blank.instructionSections
       : imported.instructionSections.map((section) => ({

@@ -1097,12 +1097,12 @@ by a household before they apply.
 **Decision:** A member adds a household recipe in the app, either by importing a recipe page's
 Schema.org data from a link or by entering it by hand. Both fill the Recipe edit screen, and the
 member's save is the review. Import fetches one page with the catalog's safe fetcher and stores
-nothing until the save. The member picks each line's grocery item and amount; nothing is inferred
-from the line text.
+nothing until the save. Each line's amount, unit and preparation are read from its text as a
+proposal the member reviews; its grocery item is named only on an exact name match.
 
 **Why:** Recipes can only be added through repository Markdown, which loads into an empty database
 only, so the running household cannot add any. Typing a whole recipe is slow, and most recipe sites
-publish structured data that the catalog extractor already reads. Mapping lines to grocery items
+publish structured data that the catalog extractor already reads. Creating and mapping grocery items
 stays with the member, which keeps this independent of catalog slice 3 (owner, 2026-12-07: both
 link and manual entry).
 
@@ -1111,9 +1111,13 @@ Tandoor, RecipeSage and Mealie do, because many sites refuse requests that name 
 accepted this for one-page imports on 2026-12-07; the catalog crawler stays honest and obeys
 blocks.
 
+Every importer the owner compared (Mealie, Tandoor, RecipeSage, Paprika) reads amounts from
+ingredient lines, and a blank amount on every line made import feel broken (owner, 2026-12-07). The
+reading is deterministic and lives on the server so the catalog can reuse it.
+
 **Consequence:** After v1 the PDF no longer bounds the household's recipes: this partly supersedes
 D015, which still describes the initial corpus. The running app makes outbound requests to pages a
-member names. Pasted text, photographs and proposed item mapping stay in UP_NEXT.
+member names. Pasted text, photographs and fuzzy item mapping stay in UP_NEXT.
 
 **Revisit when:** Catalog interpretation can propose items and amounts for imported lines, or a site
 the household relies on refuses the fetch.

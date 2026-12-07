@@ -152,9 +152,17 @@ unsaved draft:
   several recipe nodes, the first is used.
 - The draft carries: name; image URL; hands-on time from `prepTime` and unattended time from
   `cookTime`, blank when absent; yield from `recipeYield` as written; one ingredient section named
-  "Ingredients" with one line per `recipeIngredient`, its source text verbatim and no grocery item,
-  quantity or unit; and the steps from `recipeInstructions` in order, where a `HowToSection`
+  "Ingredients" with one line per `recipeIngredient`, its source text verbatim plus a proposal read
+  from that text (below); and the steps from `recipeInstructions` in order, where a `HowToSection`
   becomes a named step section. Markup is stripped and entities decoded.
+- Each line is read deterministically (`internal/ingredientline`, owner decision 2026-12-07): a
+  leading amount (whole, decimal, fraction, unicode fraction, mixed number, or a range such as
+  "2 to 3"), a unit from the unit vocabulary by its common spellings, a package such as
+  "1 (15 ounce) can", the preparation after the first comma, and "optional". A line with no
+  leading amount is unspecified; an amount with no unit counts each. The rest is the item name.
+  The line names an existing household grocery item only when that item's name equals the item
+  name, ignoring case and a plural "s"; otherwise the item search starts from the name. Nothing
+  is created from the proposal, and the member reviews every line before saving.
 - Source: relationship `source`, attribution the page's publisher name (else its host), URL the
   page's canonical URL, checked on the household-local date.
 - Import writes nothing: no recipe, no evidence, nothing in the `ingest` schema or the catalog.
@@ -168,7 +176,8 @@ link when one was carried from a failed import.
 
 **Editing the draft.** Everything §3.3 allows: name, image, times, yield, sections, lines and
 steps can be changed, added, removed and reordered. An imported line keeps its source text; the
-member picks or creates its grocery item and enters its amount, as the edit screen already does.
+member corrects the proposed amount and picks or creates its grocery item, as the edit screen
+already does.
 The source is shown but not edited (UP_NEXT "Source editing").
 
 **Save.** `POST /api/v2/households/{householdID}/recipes` takes the same body as the edit
@@ -179,8 +188,8 @@ when the household already uses that key; it never changes afterwards. A name th
 already uses is refused as a field error. An invalid save creates nothing and names each rejected
 field. On success the app opens the new recipe's detail page.
 
-**Not included.** Pasted text and photographs; proposing grocery items, quantities or units from a
-line's text (that is catalog slice 3 interpretation); pages without Schema.org recipe data; and
+**Not included.** Pasted text and photographs; creating grocery items from a line's text or mapping it
+to the shared catalog (catalog slice 3 interpretation); pages without Schema.org recipe data; and
 refreshing an existing recipe from its link (UP_NEXT "Subsequent source refresh").
 
 ## 4. Delivery

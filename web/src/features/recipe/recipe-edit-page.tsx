@@ -297,7 +297,7 @@ function LineEditor({ line, path, number, problems, storeSections, onChange }: {
     <div className="edit-line" role="group" aria-label={`Ingredient ${number}`}>
       <TextField label="As written" value={line.sourceText} onChange={(sourceText) => onChange({ ...line, sourceText })}
         problems={messagesFor(problems, `${path}.sourceText`)} placeholder="2 cups chicken broth" />
-      <ItemPicker choice={line.item} storeSections={storeSections} path={path} problems={problems}
+      <ItemPicker choice={line.item} storeSections={storeSections} path={path} problems={problems} hint={line.itemHint}
         onChange={(item) => onChange({ ...line, item })} />
       <div className="edit-quantity" role="group" aria-label="Quantity">
         <Compact label="Kind">{(id) => (
@@ -360,8 +360,10 @@ function LineEditor({ line, path, number, problems, storeSections, onChange }: {
 
 // ItemPicker chooses a line's grocery item: one the household already has, found with the same
 // search the grocery list uses, or a new household item with a store section and shopping mode.
-function ItemPicker({ choice, storeSections, path, problems, onChange }: {
+function ItemPicker({ choice, storeSections, path, problems, hint, onChange }: {
   choice: ItemChoice
+  /** Search text to start with: an imported line's item as written. */
+  hint?: string
   storeSections: StoreSection[]
   path: string
   problems: Problems
@@ -369,12 +371,13 @@ function ItemPicker({ choice, storeSections, path, problems, onChange }: {
 }) {
   const inputId = useId()
   const listId = useId()
-  const [text, setText] = useState('')
-  const [term, setTerm] = useState('')
+  const [text, setText] = useState(choice.kind === 'none' ? hint ?? '' : '')
+  const [term, setTerm] = useState(choice.kind === 'none' ? hint?.trim() ?? '' : '')
   const [searching, setSearching] = useState(choice.kind === 'none')
   const [active, setActive] = useState(-1)
+  const [focused, setFocused] = useState(false)
   useEffect(() => { const timer = setTimeout(() => setTerm(text.trim()), 150); return () => clearTimeout(timer) }, [text])
-  const query = useQuery({ queryKey: ['grocery-items', term], queryFn: () => searchGroceryItems(term), enabled: term.length > 0 })
+  const query = useQuery({ queryKey: ['grocery-items', term], queryFn: () => searchGroceryItems(term), enabled: focused && term.length > 0 })
   const matches = term === text.trim() ? query.data?.items ?? [] : []
   const options: { label: string; detail: string; pick: () => void }[] = [
     ...matches.map((match: GroceryItemMatch) => ({
@@ -401,13 +404,14 @@ function ItemPicker({ choice, storeSections, path, problems, onChange }: {
   const invalid = itemProblems.length > 0
 
   if (searching || choice.kind === 'none') {
-    const show = text.trim().length > 0 && options.length > 0
+    const show = focused && text.trim().length > 0 && options.length > 0
     return (
       <div className="edit-field item-search">
         <label htmlFor={inputId}>Grocery item</label>
         <input id={inputId} role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={listId}
           aria-activedescendant={show && active >= 0 ? `${listId}-${active}` : undefined} aria-invalid={invalid}
           value={text} placeholder="Search your items…" autoComplete="off"
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           onChange={(event) => { setText(event.target.value); setActive(-1) }}
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
