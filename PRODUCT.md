@@ -192,3 +192,4 @@ tests check every response against it. Commands and setup: [`README.md`](README.
 - [`SUBSTITUTIONS_SPEC.md`](SUBSTITUTIONS_SPEC.md): household substitution groups (direction only).
 - The rest of the recipe library: archiving household recipes, item mapping, and followed catalog
   recipes (#55, approved; history snapshots #56 and household editing #57 are built).
+- Adding a household recipe from a link or by hand (RECIPE_LIBRARY_SPEC §3.9, proposed).

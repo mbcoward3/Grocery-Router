@@ -55,8 +55,9 @@ scope requires a new phase with its own acceptance criteria.
 
 ## 4. Corpus and recipe management
 
-- **Recipe onboarding UI.** Add linked, pasted, photographed, or typed recipes using the
-  same ingestion and verification services built for true-up.
+- **Recipe onboarding UI.** Adding from a link or by hand is specified in
+  `RECIPE_LIBRARY_SPEC.md` §3.9 (proposed). Still deferred: pasted and photographed recipes, and
+  proposing each line's grocery item and amount from its text.
 - **Source editing.** The recipe editor (#57) changes everything but a recipe's source; edit the
   source relationship, attribution, and link from the application too.
 - **Agent-assisted onboarding.** Package true-up rules, fixtures, and context as SDK/ADK

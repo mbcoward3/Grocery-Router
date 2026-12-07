@@ -2,7 +2,8 @@
 
 Status: **approved by the owner on 2026-11-14** (#55, revision 2). Delivery steps 1 (#56) and 2
 (#57) are authorized; steps 3 and 4 are authorized only once the catalog slices they need exist
-(§4). Direction approved by the owner on
+(§4). **Revision 3 (proposed 2026-12-07, awaiting owner approval)** adds §3.9, adding a household
+recipe from a link or by hand, as delivery step 2b. Direction approved by the owner on
 2026-11-12: catalog fixes flow to households unless a household edits the recipe, the family's 24
 starter recipes stay household recipes, and household edits apply without a second approval.
 Reconfirmed by the owner on 2026-11-14: catalog recipes are templates only the pipeline changes,
@@ -114,6 +115,59 @@ Suggestions and the rules for which catalog recipes a household is offered (D043
 signup, merging duplicate household items (aliases in `corpus/item-reviews.yaml`), sharing a
 household's own recipe with others, and edit history beyond History snapshots.
 
+### 3.9 Adding a household recipe (revision 3, proposed)
+
+A member adds a recipe to the household in the app, either **from a link** or **by hand**. Both
+end in the Recipe edit screen, and the member's save is the review, as for an edit (§3.3). This
+needs no catalog slice: the new recipe is an ordinary household recipe.
+
+**Entry.** The Recipes screen offers **New recipe**, which asks for a link or offers **Enter by
+hand**. Both open the Recipe edit screen in create mode (`/recipes/new`). Nothing is stored until
+Save, and Cancel discards the draft. There are no partially saved or server-side drafts.
+
+**From a link.** The member pastes an HTTPS URL.
+`POST /api/v2/households/{householdID}/recipes/import` fetches that one page and returns an
+unsaved draft:
+
+- The fetch uses `internal/catalog/safefetch` with the page profile: public addresses only (no
+  private, loopback or link-local targets, checked on every redirect hop), 5 MiB, 20 seconds. It is
+  one member-initiated request, not crawling, so the catalog's site registry, sitemaps, robots
+  rules, host pauses and rate limits do not apply. Any public HTTPS site may be imported.
+- Extraction uses `internal/catalog/extract` (Schema.org `Recipe` in JSON-LD). When a page has
+  several recipe nodes, the first is used.
+- The draft carries: name; image URL; hands-on time from `prepTime` and unattended time from
+  `cookTime`, blank when absent; yield from `recipeYield` as written; one ingredient section named
+  "Ingredients" with one line per `recipeIngredient`, its source text verbatim and no grocery item,
+  quantity or unit; and the steps from `recipeInstructions` in order, where a `HowToSection`
+  becomes a named step section. Markup is stripped and entities decoded.
+- Source: relationship `source`, attribution the page's publisher name (else its host), URL the
+  page's canonical URL, checked on the household-local date.
+- Import writes nothing: no recipe, no evidence, nothing in the `ingest` schema or the catalog.
+- When the fetch is refused, fails, or the page has no recipe, import returns a message naming the
+  reason (for example "the site refused the request" or "no recipe found on this page") and offers
+  **Enter by hand** with the link kept as the source.
+
+**By hand.** The editor opens empty: one ingredient section named "Ingredients" with one empty
+line, and one empty step. Source: relationship `source`, attribution the household name, and the
+link when one was carried from a failed import.
+
+**Editing the draft.** Everything §3.3 allows: name, image, times, yield, sections, lines and
+steps can be changed, added, removed and reordered. An imported line keeps its source text; the
+member picks or creates its grocery item and enters its amount, as the edit screen already does.
+The source is shown but not edited (UP_NEXT "Source editing").
+
+**Save.** `POST /api/v2/households/{householdID}/recipes` takes the same body as the edit
+endpoint and uses the same validation and the same write path in one transaction. The recipe is
+created verified, with `verified_at` and `verified_by` set to the saving member, and is selectable
+at once for Generate, swap and add. Its key is the slug of its name, with `-2`, `-3` and so on
+when the household already uses that key; it never changes afterwards. A name the household
+already uses is refused as a field error. An invalid save creates nothing and names each rejected
+field. On success the app opens the new recipe's detail page.
+
+**Not included.** Pasted text and photographs; proposing grocery items, quantities or units from a
+line's text (that is catalog slice 3 interpretation); pages without Schema.org recipe data; and
+refreshing an existing recipe from its link (UP_NEXT "Subsequent source refresh").
+
 ## 4. Delivery
 
 1. **#56: History snapshots.** As written. Prerequisite for everything below.
@@ -122,6 +176,11 @@ household's own recipe with others, and edit history beyond History snapshots.
    `corpus-sync` plan. Starts after #56 merges. Until catalog items exist, a line picks an existing
    household item or creates a new household item from a name, store section and shopping mode
    (owner, 2026-11-14). Archiving a household recipe is its own small issue after #57.
+
+   - **2b. Adding household recipes** (§3.9): the create and import endpoints, **New recipe** on
+     the Recipes screen, and the editor's create mode. Its own issue, authorized when the owner
+     approves revision 3. Needs no catalog slice.
+
 3. **Item mapping** (§3.2): `catalog_item_key`, the proposing command, and aggregation by resolved
    identity. Needs catalog slice 3 items to exist.
 4. **Following catalog recipes** (§3.1, §3.6): follows, selectability, occurrences of catalog
@@ -144,3 +203,10 @@ the catalog slice each needs has merged, so they can name real tables and keys.
 - A household-mapped item and the catalog item it maps to combine into one row; an unmapped item
   never silently merges with anything.
 - Nothing in the startup path changes an existing household's recipes.
+- Importing a page with Schema.org recipe data returns a draft with its name, steps and one line
+  per ingredient, and stores nothing.
+- A refused or failed import, a page with no recipe, or a link to a private address stores
+  nothing and says why.
+- Saving a valid draft, imported or entered by hand, creates exactly one verified household recipe
+  that Generate, swap and add can use at once. An invalid draft or a name already in use creates
+  nothing and names the field.

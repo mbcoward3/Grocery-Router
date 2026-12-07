@@ -34,7 +34,7 @@ and exists only to recover nuance. D036 supersedes earlier SQLite-specific decis
 | D012 | Purchased form matters | Active |
 | D013 | Preserve package sizes | Active |
 | D014 | Optional ingredients stay visible | Active |
-| D015 | The PDF controls membership; websites control linked content | Active |
+| D015 | The PDF controls membership; websites control linked content | Partly superseded by D056 (membership after v1) |
 | D016 | Source completeness and recipe completeness are different | Active |
 | D017 | Agent assistance is allowed only before approval | Active |
 | D018 | Distinguish sourced from adapted recipes | Active |
@@ -75,6 +75,7 @@ and exists only to recover nuance. D036 supersedes earlier SQLite-specific decis
 | D053 | A household can place a known item in its own store section | Active |
 | D054 | Amounts in different units are shown side by side, not converted | Active |
 | D055 | A recipe library of followed catalog recipes and editable household recipes | Approved (not yet implemented) |
+| D056 | Members add household recipes from a link or by hand | Proposed |
 
 ---
 
@@ -285,7 +286,7 @@ source meaning.
 
 ## D015 — The PDF controls membership; websites control linked content
 
-**Status:** Active
+**Status:** Partly superseded by D056 (membership after v1)
 
 **Decision:** `sources/Recipes.pdf` determines which recipes belong. For linked entries, the
 website inspected during true-up controls ingredients, quantities, and instructions.
@@ -1087,3 +1088,27 @@ spec.
 
 **Revisit when:** Households need to share their own recipes, or catalog fixes must be reviewed
 by a household before they apply.
+
+## D056 - Members add household recipes from a link or by hand
+
+**Status:** Proposed 2026-12-07; awaiting owner approval
+([`RECIPE_LIBRARY_SPEC.md`](RECIPE_LIBRARY_SPEC.md) §3.9, delivery step 2b)
+
+**Decision:** A member adds a household recipe in the app, either by importing a recipe page's
+Schema.org data from a link or by entering it by hand. Both fill the Recipe edit screen, and the
+member's save is the review. Import fetches one page with the catalog's safe fetcher and stores
+nothing until the save. The member picks each line's grocery item and amount; nothing is inferred
+from the line text.
+
+**Why:** Recipes can only be added through repository Markdown, which loads into an empty database
+only, so the running household cannot add any. Typing a whole recipe is slow, and most recipe sites
+publish structured data that the catalog extractor already reads. Mapping lines to grocery items
+stays with the member, which keeps this independent of catalog slice 3 (owner, 2026-12-07: both
+link and manual entry).
+
+**Consequence:** After v1 the PDF no longer bounds the household's recipes: this partly supersedes
+D015, which still describes the initial corpus. The running app makes outbound requests to pages a
+member names. Pasted text, photographs and proposed item mapping stay in UP_NEXT.
+
+**Revisit when:** Catalog interpretation can propose items and amounts for imported lines, or a site
+the household relies on refuses the fetch.
