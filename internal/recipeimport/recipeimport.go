@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -83,8 +84,33 @@ func New(fetcher Fetcher) *Importer {
 	return &Importer{fetcher: fetcher}
 }
 
-// Import fetches rawURL and returns its first Schema.org recipe as a draft. Failures are *Error.
-func (importer *Importer) Import(ctx context.Context, rawURL string) (Draft, error) {
+// fallbackUserAgent is a current desktop browser's, sent when the member's browser sent none.
+const fallbackUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36"
+
+// BrowserHeaders are the headers a browser sends when it opens a page, with the member's own
+// browser name. Like self-hosted recipe managers (Tandoor forwards the member's browser name;
+// RecipeSage sends a browser's headers), a member's one-page import asks as a browser would,
+// because many recipe sites refuse requests that name an app (owner, 2026-12-07). The catalog
+// crawler never does this.
+func BrowserHeaders(userAgent string) http.Header {
+	if strings.TrimSpace(userAgent) == "" {
+		userAgent = fallbackUserAgent
+	}
+	return http.Header{
+		"User-Agent":                {userAgent},
+		"Accept":                    {"text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"},
+		"Accept-Language":           {"en-US,en;q=0.9"},
+		"Upgrade-Insecure-Requests": {"1"},
+		"Sec-Fetch-Dest":            {"document"},
+		"Sec-Fetch-Mode":            {"navigate"},
+		"Sec-Fetch-Site":            {"none"},
+		"Sec-Fetch-User":            {"?1"},
+	}
+}
+
+// Import fetches rawURL with a browser's headers, naming the member's browser (userAgent), and
+// returns its first Schema.org recipe as a draft. Failures are *Error.
+func (importer *Importer) Import(ctx context.Context, rawURL, userAgent string) (Draft, error) {
 	target, err := pageURL(rawURL)
 	if err != nil {
 		return Draft{}, &Error{Kind: KindInvalidURL, Message: "Enter the full https:// link to a recipe page.", Err: err}
@@ -92,6 +118,7 @@ func (importer *Importer) Import(ctx context.Context, rawURL string) (Draft, err
 	hosts := siteHosts(target.Hostname())
 	response, err := importer.fetcher.Fetch(ctx, safefetch.Request{
 		URL: target.String(), Profile: safefetch.PageProfile, AllowedHosts: hosts,
+		Header: BrowserHeaders(userAgent),
 	})
 	if err != nil {
 		return Draft{}, fetchError(err)

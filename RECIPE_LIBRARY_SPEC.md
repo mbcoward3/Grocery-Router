@@ -142,6 +142,12 @@ unsaved draft:
   private, loopback or link-local targets, checked on every redirect hop), 5 MiB, 20 seconds. It is
   one member-initiated request, not crawling, so the catalog's site registry, sitemaps, robots
   rules, host pauses and rate limits do not apply. Any public HTTPS site may be imported.
+- The request asks as a browser would: the member's own browser name (the User-Agent of their
+  import request), a browser's Accept and Accept-Language, and navigation headers. Many recipe
+  sites, Allrecipes among them, refuse requests that name an app; self-hosted recipe managers
+  (Tandoor, RecipeSage, Mealie) ask as a browser for the same reason (owner, 2026-12-07: a hobby
+  project accepts this for one-page imports). The catalog crawler never does this and still
+  identifies itself and obeys blocks (CATALOG_INGEST_SPEC §2).
 - Extraction uses `internal/catalog/extract` (Schema.org `Recipe` in JSON-LD). When a page has
   several recipe nodes, the first is used.
 - The draft carries: name; image URL; hands-on time from `prepTime` and unattended time from

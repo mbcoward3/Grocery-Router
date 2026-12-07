@@ -1106,6 +1106,11 @@ publish structured data that the catalog extractor already reads. Mapping lines 
 stays with the member, which keeps this independent of catalog slice 3 (owner, 2026-12-07: both
 link and manual entry).
 
+An import asks for the page with a browser's headers and the member's own browser name, as
+Tandoor, RecipeSage and Mealie do, because many sites refuse requests that name an app. The owner
+accepted this for one-page imports on 2026-12-07; the catalog crawler stays honest and obeys
+blocks.
+
 **Consequence:** After v1 the PDF no longer bounds the household's recipes: this partly supersedes
 D015, which still describes the initial corpus. The running app makes outbound requests to pages a
 member names. Pasted text, photographs and proposed item mapping stay in UP_NEXT.

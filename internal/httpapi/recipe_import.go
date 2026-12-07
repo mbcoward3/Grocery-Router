@@ -10,7 +10,7 @@ import (
 
 // RecipeImporter reads one recipe page into an unsaved draft.
 type RecipeImporter interface {
-	Import(ctx context.Context, url string) (recipeimport.Draft, error)
+	Import(ctx context.Context, url, userAgent string) (recipeimport.Draft, error)
 }
 
 // WithRecipeImporter enables importing recipes from links. Without it, imports fail.
@@ -57,7 +57,7 @@ func (server *Server) importRecipe(response http.ResponseWriter, request *http.R
 		writeInternalError(response, request, errors.New("recipe import is not configured"))
 		return
 	}
-	draft, err := server.importer.Import(request.Context(), input.URL)
+	draft, err := server.importer.Import(request.Context(), input.URL, request.UserAgent())
 	var importErr *recipeimport.Error
 	switch {
 	case errors.As(err, &importErr):

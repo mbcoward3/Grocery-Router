@@ -68,6 +68,28 @@ func TestFetchPageRecordsProvenanceAndHeaders(t *testing.T) {
 	}
 }
 
+func TestFetchRequestHeadersReplaceDefaultsOnEveryHop(t *testing.T) {
+	network, mux := newNetwork(t)
+	var agents []string
+	mux.Handle(siteHost, "/start", func(w http.ResponseWriter, r *http.Request) {
+		agents = append(agents, r.UserAgent())
+		http.Redirect(w, r, "https://cdn.a.test/recipe", http.StatusFound)
+	})
+	mux.Handle(otherHost, "/recipe", func(w http.ResponseWriter, r *http.Request) {
+		agents = append(agents, r.UserAgent()+"|"+r.Header.Get("Accept"))
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html>ok</html>"))
+	})
+	request := page("https://www.a.test/start")
+	request.Header = http.Header{"User-Agent": {"Member Browser/1.0"}, "Accept": {"text/html"}}
+	if _, err := network.Client(t).Fetch(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 2 || agents[0] != "Member Browser/1.0" || agents[1] != "Member Browser/1.0|text/html" {
+		t.Fatalf("hops sent %q", agents)
+	}
+}
+
 func TestFetchRejectsUnsafeURLsBeforeNetwork(t *testing.T) {
 	network, _ := newNetwork(t)
 	client := network.Client(t)

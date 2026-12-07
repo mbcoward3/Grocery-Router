@@ -310,7 +310,7 @@ func serve(databasePath, address, webRoot string, authConfig auth.Config) error 
 	defer db.Close()
 
 	weekService := week.NewService(db, nil)
-	fetcher, err := safefetch.New(authConfig.Origin.String(), safefetch.WithPurpose("recipe import"))
+	fetcher, err := safefetch.New(authConfig.Origin.String())
 	if err != nil {
 		return err
 	}

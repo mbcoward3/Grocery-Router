@@ -18,7 +18,7 @@ type fakeImporter struct {
 	urls  []string
 }
 
-func (importer *fakeImporter) Import(_ context.Context, url string) (recipeimport.Draft, error) {
+func (importer *fakeImporter) Import(_ context.Context, url, _ string) (recipeimport.Draft, error) {
 	importer.urls = append(importer.urls, url)
 	return importer.draft, importer.err
 }

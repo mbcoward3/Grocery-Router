@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mbcoward3/grocery-router/internal/catalog/fetchtest"
@@ -25,15 +26,23 @@ const allrecipesLike = `<!doctype html><html><head>
 </head><body>Simple Chili</body></html>`
 
 func TestFromPageReadsRecipe(t *testing.T) {
-	network := fetchtest.New(t, http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+	var received http.Header
+	network := fetchtest.New(t, http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		received = request.Header.Clone()
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = response.Write([]byte(allrecipesLike))
 	}), "www.example-recipes.com")
 	importer := recipeimport.New(network.Client(t))
 
-	draft, err := importer.Import(context.Background(), "  https://www.example-recipes.com/recipe/123/simple-chili/#recipe ")
+	const memberBrowser = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+	draft, err := importer.Import(context.Background(), "  https://www.example-recipes.com/recipe/123/simple-chili/#recipe ", memberBrowser)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The page is asked for as the member's browser would ask for it.
+	if received.Get("User-Agent") != memberBrowser || received.Get("Sec-Fetch-Mode") != "navigate" ||
+		!strings.HasPrefix(received.Get("Accept"), "text/html") || received.Get("Accept-Language") == "" {
+		t.Fatalf("request headers = %v", received)
 	}
 	fifteen, ninety := int64(15), int64(90)
 	want := recipeimport.Draft{
@@ -120,7 +129,7 @@ func TestImportFailuresSayWhy(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(network)
 			}
-			_, err := recipeimport.New(network.Client(t)).Import(context.Background(), tc.url)
+			_, err := recipeimport.New(network.Client(t)).Import(context.Background(), tc.url, "")
 			var importErr *recipeimport.Error
 			if !errors.As(err, &importErr) || importErr.Kind != tc.kind || importErr.Message == "" {
 				t.Fatalf("error = %v, want kind %s", err, tc.kind)

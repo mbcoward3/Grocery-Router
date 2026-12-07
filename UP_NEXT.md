@@ -74,6 +74,14 @@ scope requires a new phase with its own acceptance criteria.
 - **Robust image ingestion.** Download, store, transform, attribute, and provide fallbacks
   for recipe images.
 
+- **Big publishers in the catalog.** Allrecipes and similar sites refuse automated requests, so
+  the honest catalog crawler (CATALOG_INGEST_SPEC §2) cannot include them, and the owner wants
+  them (2026-12-07). Routes that keep the crawler honest: a licensed recipe-data API (for example
+  Edamam or Spoonacular) as a second catalog source; catalog entries for such sites that hold the
+  facts (name, ingredients, yield, times) and link to the publisher for the steps; offering
+  recipes households imported themselves to other households as ingredients plus a link, which
+  needs a rule on what one household's import may share. Decide at the slice 5 usefulness gate.
+
 ## 5. Week and list lifecycle
 
 - **Planning ahead.** Build the next plan while the current one is still in use (D051 keeps one

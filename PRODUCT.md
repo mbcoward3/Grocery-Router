@@ -182,7 +182,8 @@ recipe occurrence and ingredient. `internal/database/migrations/` is the schema 
   household-local date), otherwise the household. The recipe is created verified by the saving
   member and is selectable at once. Its key is its name's slug, made unique in the household.
 - **Importing from a link** (`POST /recipes/import`). Fetches one public HTTPS page with the
-  catalog's safe fetcher and reads its first Schema.org recipe into an unsaved draft: name, image,
+  catalog's safe fetcher, asking as the member's browser would (their browser name and a
+  browser's headers; the catalog crawler never does), and reads its first Schema.org recipe into an unsaved draft: name, image,
   yield, hands-on time from `prepTime`, unattended time from `cookTime`, one ingredient line per
   `recipeIngredient` (text only), and the steps. Nothing is stored. The member picks each line's
   grocery item and amount; nothing is inferred from the text. A refused or failed fetch, or a page
