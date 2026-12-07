@@ -32,7 +32,8 @@ completed disposition of all 25 PDF recipes. Completed household re-review inclu
 bootstrap recipes under `corpus/recipes/` and explicitly excludes Chicken and Dumplings. The
 frontend is React/TypeScript/Vite with TanStack Router and TanStack Query; all five screens
 (Week, Groceries, Recipes, History, and Recipe detail) are implemented.
-Runtime AI, pantry inference, scaling, and recipe discovery remain out of scope. Authentication
+Pantry inference, scaling, and recipe discovery remain out of scope. Runtime AI is limited to
+proposing grocery items for imported recipe lines (D057), which a member reviews before saving. Authentication
 is still excluded from the original v1 contract, but direct Google OIDC and the shared `Coward`
 household are now authorized as the focused post-v1 phase in `AUTH_HOUSEHOLDS_SPEC.md`. Public
 signup, invitations, additional identity providers, and additional-household creation remain

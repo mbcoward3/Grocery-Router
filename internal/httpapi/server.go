@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mbcoward3/grocery-router/internal/buyable"
 	"github.com/mbcoward3/grocery-router/internal/store"
 	"github.com/mbcoward3/grocery-router/internal/week"
 )
@@ -45,6 +46,7 @@ type Server struct {
 	authorize   AuthorizeHousehold
 	currentUser CurrentUser
 	importer    RecipeImporter
+	proposer    buyable.Proposer
 	handler     http.Handler
 }
 

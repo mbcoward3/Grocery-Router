@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/mbcoward3/grocery-router/internal/auth"
+	"github.com/mbcoward3/grocery-router/internal/buyable"
 	"github.com/mbcoward3/grocery-router/internal/catalog/safefetch"
 	"github.com/mbcoward3/grocery-router/internal/database"
 	"github.com/mbcoward3/grocery-router/internal/httpapi"
@@ -314,10 +316,20 @@ func serve(databasePath, address, webRoot string, authConfig auth.Config) error 
 	if err != nil {
 		return err
 	}
-	api := httpapi.New(db, weekService, nil, auth.AuthorizeHousehold, httpapi.WithCurrentUser(func(ctx context.Context) (string, bool) {
-		session, ok := auth.SessionFromContext(ctx)
-		return session.User.ID, ok
-	}), httpapi.WithRecipeImporter(recipeimport.New(fetcher)))
+	options := []httpapi.Option{
+		httpapi.WithCurrentUser(func(ctx context.Context) (string, bool) {
+			session, ok := auth.SessionFromContext(ctx)
+			return session.User.ID, ok
+		}),
+		httpapi.WithRecipeImporter(recipeimport.New(fetcher)),
+	}
+	// Imported lines get item proposals from Claude only when a key is configured (D057).
+	if os.Getenv("ANTHROPIC_API_KEY") != "" {
+		options = append(options, httpapi.WithItemProposer(buyable.NewClaude()))
+	} else {
+		slog.Info("ANTHROPIC_API_KEY is not set; imported lines get no item proposals beyond earlier mappings")
+	}
+	api := httpapi.New(db, weekService, nil, auth.AuthorizeHousehold, options...)
 	provider, err := auth.NewGoogleProvider(context.Background(), authConfig)
 	if err != nil {
 		return err

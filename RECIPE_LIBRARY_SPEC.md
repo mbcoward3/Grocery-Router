@@ -162,23 +162,27 @@ unsaved draft:
   parenthetical ("1 cup/240 ml", "(warm)") as the display note; cases follow Tandoor's parser
   tests. A line with no
   leading amount is unspecified; an amount with no unit counts each. The rest is the item name.
-  **Buyable item.** Each line is proposed the household grocery item it is bought as
-  (`internal/ingredientline` Matcher), in this order:
-  1. *What the household already decided.* Every line already mapped in the household's recipes
-     is a rule: a line whose item reads the same once amounts, units, preparation, notes, size
-     and cut words, case and plurals are set aside gets the item chosen most often for it ("Mayo"
-     is Mayonnaise, "Flour" is All-Purpose Flour). A tie proposes nothing. Each recipe a member
-     saves adds its lines, so the rules grow with use; nothing extra is stored.
-  2. *Name rules.* Every word of the item's name is in the line's and both share the same noun;
-     the item naming the most of the line wins ("2 chicken breasts" is Chicken Breast,
-     "garlic powder" is never Garlic). Size and cut words (large, finely chopped) are set aside;
-     protected words never are (CATALOG_INGEST_SPEC §5.7: unsalted butter is not Butter). Shredded,
-     sliced, diced and grated before the item, or slices as the unit, are the form bought.
-  3. Otherwise no item: the search starts from the line's name.
-  **Scoreboard.** The household's reviewed bootstrap recipes grade the Matcher: each recipe's lines
-  are matched knowing only the other recipes, and the count that names the reviewed item has a
-  floor in the tests that only rises (203 of 254 lines at adoption, 2026-12-07). Nothing
-  is created from the proposal, and the member reviews every line before saving.
+  **Buyable item** (D057). Each line is proposed the household grocery item it is bought as:
+  1. *What the household already decided* (`internal/ingredientline` Matcher). Every line already
+     mapped in the household's recipes is a rule: a line whose item reads the same once amounts,
+     units, preparation, notes, size and cut words, case and plurals are set aside gets the item
+     chosen most often for it ("Mayo" is Mayonnaise). A tie proposes nothing. Each saved recipe
+     adds its lines; nothing extra is stored.
+  2. *Claude* (`internal/buyable`), for the remaining lines, in one request per import. It sees
+     the household's items with their sections, its store sections, and every line it has mapped
+     with the chosen item, and proposes for each line an existing item, a new item (name, store
+     section, shopping mode), or nothing. Its instructions are the household's rules: reduce the
+     line to what is bought, follow the household's earlier mappings, and never drop words that
+     change what is bought (CATALOG_INGEST_SPEC §5.7). A proposal naming an unknown item or
+     section is dropped; a new item named like an existing one is that item.
+  3. Otherwise, or when Claude is not configured or fails, no item: the search starts from the
+     line's name. Import never fails because of a proposal.
+  Nothing is created from a proposal: a proposed new item is created only when the member saves,
+  and the member reviews every line first.
+  **Scoreboard.** The household's reviewed bootstrap recipes grade proposals, each recipe matched
+  knowing only the other recipes. The household-decision layer alone has a floor in the ordinary
+  tests (107 of 254 lines); the full path with Claude runs when an API key is set and must beat
+  the word-rule matcher it replaced (203 of 254, 2026-12-07).
 - Source: relationship `source`, attribution the page's publisher name (else its host), URL the
   page's canonical URL, checked on the household-local date.
 - Import writes nothing: no recipe, no evidence, nothing in the `ingest` schema or the catalog.

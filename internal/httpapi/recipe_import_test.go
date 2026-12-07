@@ -3,10 +3,13 @@ package httpapi_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/mbcoward3/grocery-router/internal/buyable"
 	"github.com/mbcoward3/grocery-router/internal/httpapi"
 	"github.com/mbcoward3/grocery-router/internal/recipeimport"
 	"github.com/mbcoward3/grocery-router/internal/week"
@@ -23,13 +26,40 @@ func (importer *fakeImporter) Import(_ context.Context, url, _ string) (recipeim
 	return importer.draft, importer.err
 }
 
-func importHandler(t *testing.T, db *sql.DB, userID string, importer httpapi.RecipeImporter) http.Handler {
+// fakeProposer proposes an existing item for a line containing "yogurt", a new item for one
+// containing "sumac", and records the lines it was asked about.
+type fakeProposer struct {
+	yogurt  int64
+	section int64
+	asked   []string
+	err     error
+}
+
+func (proposer *fakeProposer) Propose(_ context.Context, request buyable.Request) ([]buyable.Proposal, error) {
+	proposer.asked = append(proposer.asked, request.Lines...)
+	if proposer.err != nil {
+		return nil, proposer.err
+	}
+	proposals := make([]buyable.Proposal, len(request.Lines))
+	for index, line := range request.Lines {
+		switch {
+		case strings.Contains(line, "yogurt"):
+			proposals[index] = buyable.Proposal{ItemID: proposer.yogurt}
+		case strings.Contains(line, "sumac"):
+			proposals[index] = buyable.Proposal{NewName: "Ground Sumac", NewSectionID: proposer.section, NewShoppingMode: "measured"}
+		}
+	}
+	return proposals, nil
+}
+
+func importHandler(t *testing.T, db *sql.DB, userID string, importer httpapi.RecipeImporter, options ...httpapi.Option) http.Handler {
 	t.Helper()
-	return contractHandler(t, httpapi.New(db, week.NewService(db, zeroPicker{}), func() time.Time { return editClock },
-		func(_ context.Context, id string) bool { return id == snapshotHousehold },
+	options = append([]httpapi.Option{
 		httpapi.WithCurrentUser(func(context.Context) (string, bool) { return userID, userID != "" }),
 		httpapi.WithRecipeImporter(importer),
-	).Handler())
+	}, options...)
+	return contractHandler(t, httpapi.New(db, week.NewService(db, zeroPicker{}), func() time.Time { return editClock },
+		func(_ context.Context, id string) bool { return id == snapshotHousehold }, options...).Handler())
 }
 
 func importPath() string { return recipesPath() + "/import" }
@@ -122,5 +152,52 @@ func TestImportRecipeRequiresSignedInMember(t *testing.T) {
 	response := request(t, handler, http.MethodPost, importPath(), `{"url":"https://www.example-recipes.com/chili/"}`)
 	if response.Code != http.StatusUnauthorized || len(importer.urls) != 0 {
 		t.Fatalf("status = %d, imports %v", response.Code, importer.urls)
+	}
+}
+
+func TestImportProposesItemsForLinesTheHouseholdNeverMapped(t *testing.T) {
+	db := testDB(t)
+	var butter, dairy int64
+	if err := db.QueryRow(`SELECT id, store_section_id FROM grocery_items WHERE household_id = $1 AND name = 'Butter'`, snapshotHousehold).Scan(&butter, &dairy); err != nil {
+		t.Fatal(err)
+	}
+	importer := &fakeImporter{draft: recipeimport.Draft{
+		Name:            "Turkish Eggs",
+		IngredientLines: []string{"2 Tbsp mayo", "1 cup plain Greek yogurt", "1 tsp sumac", "a pinch of something"},
+	}}
+	proposer := &fakeProposer{yogurt: butter, section: dairy}
+	handler := importHandler(t, db, seedUser(t, db, "Pat Example"), importer, httpapi.WithItemProposer(proposer))
+
+	response := request(t, handler, http.MethodPost, importPath(), `{"url":"https://www.example-recipes.com/eggs/"}`)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
+	}
+	ingredients := decodeObject(t, response)["ingredients"].([]any)
+	line := func(index int) map[string]any { return ingredients[index].(map[string]any) }
+	// The household's own earlier mapping answers "mayo"; Claude is not asked about it.
+	if line(0)["groceryItem"] != "Mayonnaise" || strings.Join(proposer.asked, "|") != "1 cup plain Greek yogurt|1 tsp sumac|a pinch of something" {
+		t.Fatalf("mayo = %#v, asked %v", line(0), proposer.asked)
+	}
+	if line(1)["groceryItemId"] != float64(butter) || line(1)["newGroceryItem"] != nil {
+		t.Fatalf("yogurt = %#v", line(1))
+	}
+	if item := line(2)["newGroceryItem"].(map[string]any); item["name"] != "Ground Sumac" || item["storeSectionId"] != float64(dairy) || item["shoppingMode"] != "measured" {
+		t.Fatalf("sumac = %#v", line(2))
+	}
+	if line(3)["groceryItemId"] != nil || line(3)["newGroceryItem"] != nil {
+		t.Fatalf("pinch = %#v", line(3))
+	}
+}
+
+func TestImportWithoutProposalsStillReturnsTheDraft(t *testing.T) {
+	db := testDB(t)
+	importer := &fakeImporter{draft: recipeimport.Draft{Name: "Turkish Eggs", IngredientLines: []string{"1 tsp sumac"}}}
+	handler := importHandler(t, db, seedUser(t, db, "Pat Example"), importer, httpapi.WithItemProposer(&fakeProposer{err: errors.New("overloaded")}))
+	response := request(t, handler, http.MethodPost, importPath(), `{"url":"https://www.example-recipes.com/eggs/"}`)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
+	}
+	if sumac := decodeObject(t, response)["ingredients"].([]any)[0].(map[string]any); sumac["groceryItemId"] != nil || sumac["newGroceryItem"] != nil {
+		t.Fatalf("sumac = %#v", sumac)
 	}
 }

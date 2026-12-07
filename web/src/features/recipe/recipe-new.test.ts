@@ -8,12 +8,13 @@ const imported: RecipeImport = {
   ingredients: [
     {
       sourceText: '1 pound ground beef', quantity: { kind: 'exact', amount: '1', maximum: null, unit: 'lb', package: null },
-      preparation: null, optional: false, displayNote: null, itemName: 'ground beef', groceryItemId: 7, groceryItem: 'Ground beef',
+      preparation: null, optional: false, displayNote: null, itemName: 'ground beef', groceryItemId: 7, groceryItem: 'Ground beef', newGroceryItem: null,
     },
     {
       sourceText: '1 (15 ounce) can kidney beans, drained',
       quantity: { kind: 'exact', amount: '1', maximum: null, unit: null, package: { type: 'can', size: '15', unit: 'oz' } },
       preparation: 'drained', optional: false, displayNote: null, itemName: 'kidney beans', groceryItemId: null, groceryItem: null,
+      newGroceryItem: { name: 'Kidney Beans', storeSectionId: 3, shoppingMode: 'counted' },
     },
   ],
   instructionSections: [{ name: 'Method', steps: ['Brown the beef.', 'Simmer.'] }],
@@ -32,7 +33,7 @@ describe('new recipe drafts', () => {
     expect(beef!.item).toEqual({ kind: 'existing', id: 7, name: 'Ground beef' })
     expect(beans!.quantity).toMatchObject({ amount: '1', measure: 'package', packageType: 'can', packageSize: '15', packageUnit: 'oz' })
     expect(beans!.preparation).toBe('drained')
-    expect(beans!.item).toEqual({ kind: 'none' })
+    expect(beans!.item).toEqual({ kind: 'new', name: 'Kidney Beans', storeSectionId: 3, shoppingMode: 'counted' })
     expect(beans!.itemHint).toBe('kidney beans')
     expect(draft.instructionSections[0]!.steps.map((step) => step.instruction)).toEqual(['Brown the beef.', 'Simmer.'])
   })

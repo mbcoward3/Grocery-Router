@@ -83,14 +83,11 @@ func TestMatcher(t *testing.T) {
 	})
 	for line, want := range map[string]string{
 		// Learned from the household's own lines.
-		"1 cup Mayo": "Mayonnaise", "2 cups all purpose flour": "All-Purpose Flour", "3 cups flour, sifted": "All-Purpose Flour",
+		"1 cup Mayo": "Mayonnaise", "3 cups flour, sifted": "All-Purpose Flour",
 		// A tie between earlier choices decides nothing.
 		"4 buns": "",
-		// Rules.
-		"1 clove garlic": "Garlic", "2 tablespoons unsalted butter, melted": "Unsalted Butter", "1 tbsp butter": "Butter",
-		"1 cup plain Greek yogurt": "Greek Yogurt", "2 large eggs": "Eggs", "2 chicken breasts": "Chicken Breast",
-		"3 Roma tomatoes": "Tomato", "1 yellow onion, diced": "Onion", "1 lb lean ground beef": "Ground Beef",
-		"1 tsp garlic powder": "", "2 cups chicken broth": "", "1 tsp sugar": "", "2 tbsp oil": "",
+		// Nothing is guessed for a line the household never mapped.
+		"1 clove garlic": "", "2 tablespoons unsalted butter, melted": "", "1 tsp garlic powder": "",
 	} {
 		got := ""
 		if item, ok := matcher.Match(line); ok {

@@ -76,6 +76,7 @@ and exists only to recover nuance. D036 supersedes earlier SQLite-specific decis
 | D054 | Amounts in different units are shown side by side, not converted | Active |
 | D055 | A recipe library of followed catalog recipes and editable household recipes | Approved (not yet implemented) |
 | D056 | Members add household recipes from a link or by hand | Active |
+| D057 | Claude proposes the buyable item for imported lines | Active |
 
 ---
 
@@ -1127,3 +1128,28 @@ member names. Pasted text, photographs and fuzzy item mapping stay in UP_NEXT.
 
 **Revisit when:** Catalog interpretation can propose items and amounts for imported lines, or a site
 the household relies on refuses the fetch.
+
+## D057 - Claude proposes the buyable item for imported lines
+
+**Status:** Active
+
+**Decision:** When a member imports a recipe, each line the household has not mapped before is
+sent, with the household's grocery items, store sections and earlier mappings, to Claude
+(`claude-opus-5-5`, one request per import), which proposes an existing item, a new item, or
+nothing. The member reviews every line before saving; nothing is created until then. Without an
+API key, or if the request fails, lines are left for the member.
+
+**Why:** The app reduces every line to what the household buys, named the way it shops. That is
+judgment ("Flour" is All-Purpose Flour; "oleo or butter" is the household's provolone). Word
+rules covered the household's own recipes reasonably (203 of 254 lines) but were fragile: each
+new site's wording needed another rule, and a missed rule guessed wrong with confidence. The
+owner chose AI over predictable no-guessing (2026-12-07). This is the same step CATALOG_INGEST_SPEC
+slice 3 plans for bulk ingest, run for one recipe at a time with the member as reviewer.
+
+**Consequence:** Runtime AI is no longer excluded outright; it is limited to this proposal. The
+running app needs `ANTHROPIC_API_KEY` and outbound access to the Claude API, and an import sends
+the recipe's lines and the household's item names to Anthropic. The household's reviewed recipes
+are the scoreboard: the Claude path must beat the word rules it replaced.
+
+**Revisit when:** Catalog slice 3 interpretation exists and can serve the same proposals, or the
+scoreboard shows Claude no better than the household's own mappings.

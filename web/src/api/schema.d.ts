@@ -543,7 +543,7 @@ export interface components {
             yield: string | null;
             handsOn: components["schemas"]["DurationRange"];
             unattended: components["schemas"]["DurationRange"];
-            /** @description Each recipeIngredient line as written, with what the server read from it: a proposal the member reviews. groceryItemId names the household item that itemName refers to, leaving out descriptors. */
+            /** @description Each recipeIngredient line as written, with what the server read from it: a proposal the member reviews. groceryItemId is the household item the line is bought as, from the household's earlier mappings or from Claude; newGroceryItem is an item Claude proposes adding. */
             ingredients: {
                 sourceText: string;
                 quantity: components["schemas"]["RecipeQuantity"];
@@ -555,6 +555,8 @@ export interface components {
                 itemName: string;
                 groceryItemId: number | null;
                 groceryItem: string | null;
+                /** @description A proposed item the household does not have yet; null when groceryItemId is set or nothing is proposed. */
+                newGroceryItem: null | components["schemas"]["NewGroceryItem"];
             }[];
             instructionSections: {
                 name: string;

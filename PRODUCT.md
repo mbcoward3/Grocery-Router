@@ -20,7 +20,7 @@ store-ordered grocery checklist.
   instance at `groceries-dev.matthewcoward.com` ([`DEPLOYMENT.md`](DEPLOYMENT.md)). Planning and
   shopping must work well on an iPhone browser. Offline use is not required.
 - **What it is not.** It does not discover recipes, infer a pantry, round to packages, scale for
-  guests, or use AI at runtime. Its value is trust: every selectable recipe was reviewed, every
+  guests, or use AI at runtime beyond proposing grocery items for imported lines (D057). Its value is trust: every selectable recipe was reviewed, every
   grocery row traces to its recipes, and the list is exact arithmetic over approved data.
 
 ## 2. Rules that must hold
@@ -188,7 +188,7 @@ recipe occurrence and ingredient. `internal/database/migrations/` is the schema 
   `recipeIngredient`, and the steps. Each line's amount, unit or package, preparation and
   "optional" are read from its text, and it is proposed the grocery item it is bought as: first from how
   the household already mapped the same ingredient in its recipes ("Mayo" is Mayonnaise), then by
-  name, never dropping words that change what is bought ("unsalted butter" is Unsalted Butter);
+  Claude, which may also propose a new item with its store section and shopping mode (D057);
   otherwise the item search starts from that name. Nothing is stored, and the
   member reviews every line before saving. A refused or failed fetch, or a page
   with no recipe data, says why and offers entering by hand with the link kept as the source.

@@ -128,6 +128,20 @@ export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
   }
 }
 
+type ImportedIngredient = RecipeImport['ingredients'][number]
+
+/** The item proposed for an imported line: one the household has, a new one, or none yet. */
+function importedItem(ingredient: ImportedIngredient): ItemChoice {
+  if (ingredient.groceryItemId !== null) {
+    return { kind: 'existing', id: ingredient.groceryItemId, name: ingredient.groceryItem ?? ingredient.itemName }
+  }
+  if (ingredient.newGroceryItem) {
+    const proposed = ingredient.newGroceryItem
+    return { kind: 'new', name: proposed.name, storeSectionId: proposed.storeSectionId, shoppingMode: proposed.shoppingMode }
+  }
+  return { kind: 'none' }
+}
+
 /** A blank recipe: one ingredient section with one empty line, and one empty step. */
 export function emptyDraft(): RecipeDraft {
   return {
@@ -139,8 +153,8 @@ export function emptyDraft(): RecipeDraft {
 
 /**
  * A draft from an imported page. Each ingredient line keeps its text as written, with the
- * amount, preparation and grocery item the server read from it for the member to review. A line
- * without a matching household item starts its item search from the name as written.
+ * amount, preparation and grocery item the server proposed for the member to review: an item the
+ * household has, or a new one. A line with no proposal starts its item search from its name.
  */
 export function draftFromImport(imported: RecipeImport): RecipeDraft {
   const blank = emptyDraft()
@@ -161,9 +175,7 @@ export function draftFromImport(imported: RecipeImport): RecipeDraft {
         preparation: ingredient.preparation ?? '',
         optional: ingredient.optional,
         displayNote: ingredient.displayNote ?? '',
-        item: ingredient.groceryItemId === null
-          ? { kind: 'none' }
-          : { kind: 'existing', id: ingredient.groceryItemId, name: ingredient.groceryItem ?? ingredient.itemName },
+        item: importedItem(ingredient),
         itemHint: ingredient.itemName,
       })) }],
     instructionSections: imported.instructionSections.length === 0

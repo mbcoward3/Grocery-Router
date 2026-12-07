@@ -321,20 +321,17 @@ type Mapping struct {
 	ItemID     int64
 }
 
-// Matcher proposes the grocery item for a line. It first uses what the household already
-// decided: a line whose item name reads the same as one already mapped gets that line's item
-// (most often chosen; a tie decides nothing). Otherwise every word of an item's name must be in
-// the line's and both must end in the same noun, so "Roma tomatoes" finds Tomato while "garlic
-// powder" never finds Garlic; the item naming most of the line wins.
+// Matcher proposes the grocery item for a line from what the household already decided: a line
+// whose item reads the same as one already mapped gets the item chosen most often for it (a tie
+// decides nothing). It guesses nothing else; lines it does not know go to the buyable package.
 type Matcher struct {
-	items   []Item
 	byID    map[int64]Item
 	learned map[string]int64
 }
 
 // NewMatcher learns from the household's mapped lines.
 func NewMatcher(items []Item, mappings []Mapping) *Matcher {
-	matcher := &Matcher{items: items, byID: make(map[int64]Item, len(items)), learned: map[string]int64{}}
+	matcher := &Matcher{byID: make(map[int64]Item, len(items)), learned: map[string]int64{}}
 	for _, item := range items {
 		matcher.byID[item.ID] = item
 	}
@@ -377,47 +374,11 @@ func LineKey(sourceText string) string {
 
 // Match proposes the item for one line, by its text as written.
 func (matcher *Matcher) Match(sourceText string) (Item, bool) {
-	key := LineKey(sourceText)
-	if key == "" {
+	id, ok := matcher.learned[LineKey(sourceText)]
+	if !ok {
 		return Item{}, false
 	}
-	if id, ok := matcher.learned[key]; ok {
-		return matcher.byID[id], true
-	}
-	parsed := Parse(sourceText)
-	line := strings.Fields(key)
-	noun := head(line)
-	// The form a line asks for may sit in its unit or preparation: "8 slices cheddar",
-	// "cheddar, shredded".
-	if parsed.Quantity.Unit == "slice" {
-		line = append(line, "sliced")
-	}
-	for _, word := range nameWords(parsed.Preparation) {
-		if form := forms[word]; form != "" {
-			line = append(line, form)
-		}
-	}
-	best, bestWords := Item{}, 0
-	for _, item := range matcher.items {
-		words := nameWords(ItemName(item.Name))
-		if len(words) == 0 || len(words) <= bestWords || head(words) != noun {
-			continue
-		}
-		if containsAll(line, words) {
-			best, bestWords = item, len(words)
-		}
-	}
-	return best, bestWords > 0
-}
-
-// head is a name's noun: its last word that is not a form ("Cheddar Cheese Slices" is cheese).
-func head(words []string) string {
-	for index := len(words) - 1; index >= 0; index-- {
-		if forms[words[index]] == "" {
-			return words[index]
-		}
-	}
-	return ""
+	return matcher.byID[id], true
 }
 
 func nameWords(name string) []string {
@@ -446,17 +407,4 @@ func singular(word string) string {
 		return word[:len(word)-1]
 	}
 	return word
-}
-
-func containsAll(words, wanted []string) bool {
-	have := make(map[string]bool, len(words))
-	for _, word := range words {
-		have[word] = true
-	}
-	for _, word := range wanted {
-		if !have[word] {
-			return false
-		}
-	}
-	return true
 }

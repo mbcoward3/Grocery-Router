@@ -20,7 +20,7 @@ async function setup(page: Page) {
         handsOn: { minimumMinutes: 15, maximumMinutes: 15 }, unattended: { minimumMinutes: 90, maximumMinutes: 90 },
         ingredients: [{
           sourceText: '1 pound ground beef', quantity: { kind: 'exact', amount: '1', maximum: null, unit: 'lb', package: null },
-          preparation: null, optional: false, displayNote: null, itemName: 'ground beef', groceryItemId: null, groceryItem: null,
+          preparation: null, optional: false, displayNote: null, itemName: 'ground beef', groceryItemId: null, groceryItem: null, newGroceryItem: null,
         }],
         instructionSections: [{ name: 'Method', steps: ['Brown the beef.', 'Simmer for an hour.'] }],
         source: { attribution: 'Example Recipes', url: 'https://www.example.com/chili' },

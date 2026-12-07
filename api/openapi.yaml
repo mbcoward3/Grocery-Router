@@ -745,10 +745,11 @@ components:
           type: array
           description: >-
             Each recipeIngredient line as written, with what the server read from it: a proposal
-            the member reviews. groceryItemId names the household item that itemName refers to, leaving out descriptors.
+            the member reviews. groceryItemId is the household item the line is bought as, from the
+            household's earlier mappings or from Claude; newGroceryItem is an item Claude proposes adding.
           items:
             type: object
-            required: [sourceText, quantity, preparation, optional, displayNote, itemName, groceryItemId, groceryItem]
+            required: [sourceText, quantity, preparation, optional, displayNote, itemName, groceryItemId, groceryItem, newGroceryItem]
             properties:
               sourceText: { type: string }
               quantity: { $ref: "#/components/schemas/RecipeQuantity" }
@@ -758,6 +759,11 @@ components:
               itemName: { type: string, description: "The line's item as written, for searching grocery items." }
               groceryItemId: { type: [integer, "null"] }
               groceryItem: { type: [string, "null"] }
+              newGroceryItem:
+                description: A proposed item the household does not have yet; null when groceryItemId is set or nothing is proposed.
+                oneOf:
+                  - type: "null"
+                  - $ref: "#/components/schemas/NewGroceryItem"
         instructionSections:
           type: array
           items:
