@@ -8,12 +8,12 @@ const imported: RecipeImport = {
   ingredients: [
     {
       sourceText: '1 pound ground beef', quantity: { kind: 'exact', amount: '1', maximum: null, unit: 'lb', package: null },
-      preparation: null, optional: false, itemName: 'ground beef', groceryItemId: 7, groceryItem: 'Ground beef',
+      preparation: null, optional: false, displayNote: null, itemName: 'ground beef', groceryItemId: 7, groceryItem: 'Ground beef',
     },
     {
       sourceText: '1 (15 ounce) can kidney beans, drained',
       quantity: { kind: 'exact', amount: '1', maximum: null, unit: null, package: { type: 'can', size: '15', unit: 'oz' } },
-      preparation: 'drained', optional: false, itemName: 'kidney beans', groceryItemId: null, groceryItem: null,
+      preparation: 'drained', optional: false, displayNote: null, itemName: 'kidney beans', groceryItemId: null, groceryItem: null,
     },
   ],
   instructionSections: [{ name: 'Method', steps: ['Brown the beef.', 'Simmer.'] }],

@@ -549,6 +549,8 @@ export interface components {
                 quantity: components["schemas"]["RecipeQuantity"];
                 preparation: string | null;
                 optional: boolean;
+                /** @description What the line says in parentheses or after a slash, such as a second measurement. */
+                displayNote: string | null;
                 /** @description The line's item as written, for searching grocery items. */
                 itemName: string;
                 groceryItemId: number | null;

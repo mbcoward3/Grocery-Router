@@ -1,7 +1,8 @@
 // Package ingredientline reads an ingredient line as written ("1 (15 ounce) can black beans,
 // drained") into a proposed quantity, name and preparation. It is deterministic and only
 // proposes: a member reviews every imported line in the Recipe edit screen before it is saved
-// (RECIPE_LIBRARY_SPEC §3.9), and anything it cannot read is left for them.
+// (RECIPE_LIBRARY_SPEC §3.9), and anything it cannot read is left for them. Its cases follow the
+// table of tricky lines in Tandoor's ingredient parser tests (behavior only; no code is copied).
 package ingredientline
 
 import (
@@ -32,7 +33,10 @@ type Line struct {
 	Quantity    Quantity
 	Name        string
 	Preparation string
-	Optional    bool
+	// Note is what the line says in parentheses or after a slash, such as a second measurement
+	// ("140 grams") or "warm".
+	Note     string
+	Optional bool
 }
 
 var unicodeFractions = map[rune]string{
@@ -78,6 +82,11 @@ var (
 	optionalMark  = regexp.MustCompile(`(?i)\s*(?:,\s*optional\b|\(\s*optional\s*\))`)
 	spaces        = regexp.MustCompile(`\s+`)
 	mixedFraction = regexp.MustCompile(`(\d)\s*([⁄/])\s*(\d)`)
+	commaDecimal  = regexp.MustCompile(`^(\d+),(\d+)\b`)
+	leadingMarks  = regexp.MustCompile(`^[\s,.\-–—|=+#*_•·]+`)
+	// alternateMeasure is a second measurement after the unit: "/140 grams" or "(210 grams)".
+	alternateMeasure = regexp.MustCompile(`^\s*(?:/\s*` + amountPattern + `\s*([a-zA-Z.]+(?:\s+oz)?)|\(\s*([^()]*)\))\s*`)
+	parenthetical    = regexp.MustCompile(`\s*\(([^()]*)\)`)
 )
 
 // Parse reads one ingredient line. A line without a leading amount ("salt to taste") gets an
@@ -99,13 +108,36 @@ func Parse(text string) Line {
 			line.Quantity.Kind, line.Quantity.Maximum = "range", maximum
 		}
 		rest = readMeasure(rest, &line.Quantity)
+		if line.Quantity.Package == nil {
+			if match := alternateMeasure.FindStringSubmatch(rest); match != nil {
+				rest = rest[len(match[0]):]
+				line.addNote(strings.TrimSpace(strings.Join([]string{cleanAmount(match[1]), match[2], match[3]}, " ")))
+			}
+		}
 	}
 
 	rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest), "of "))
 	name, preparation, _ := strings.Cut(rest, ",")
-	line.Name = strings.TrimSpace(name)
-	line.Preparation = strings.TrimSpace(preparation)
+	for _, match := range parenthetical.FindAllStringSubmatch(name, -1) {
+		line.addNote(strings.TrimSpace(match[1]))
+	}
+	for _, match := range parenthetical.FindAllStringSubmatch(preparation, -1) {
+		line.addNote(strings.TrimSpace(match[1]))
+	}
+	line.Name = strings.TrimSpace(parenthetical.ReplaceAllString(name, ""))
+	line.Preparation = strings.Trim(strings.TrimSpace(parenthetical.ReplaceAllString(preparation, "")), ", ")
 	return line
+}
+
+func (line *Line) addNote(note string) {
+	note = strings.TrimSpace(note)
+	switch {
+	case note == "":
+	case line.Note == "":
+		line.Note = note
+	default:
+		line.Note += "; " + note
+	}
 }
 
 // readMeasure reads what follows an amount: "(15 ounce) can", "can", "cups", or nothing (each).
@@ -122,6 +154,11 @@ func readMeasure(rest string, quantity *Quantity) string {
 		}
 	}
 	word, remainder := firstWord(rest)
+	if sizeWords[word] || word == "big" {
+		if next, after := firstWord(remainder); unitAliases[next] != "" || packageTypes[next] != "" {
+			word, remainder = next, after
+		}
+	}
 	if two, remainderTwo := firstWord(remainder); (word == "fl" || word == "fluid") && (two == "oz" || two == "ounce" || two == "ounces") {
 		quantity.Unit = "floz"
 		return remainderTwo
@@ -141,7 +178,7 @@ func readMeasure(rest string, quantity *Quantity) string {
 // firstWord returns the first word, lowercased without a trailing period, and the text after it.
 func firstWord(text string) (string, string) {
 	text = strings.TrimSpace(text)
-	end := strings.IndexAny(text, " ,")
+	end := strings.IndexAny(text, " ,/()")
 	if end < 0 {
 		end = len(text)
 	}
@@ -172,7 +209,9 @@ func normalize(text string) string {
 		builder.WriteRune(r)
 	}
 	text = mixedFraction.ReplaceAllString(builder.String(), "$1/$3")
-	return strings.TrimSpace(spaces.ReplaceAllString(text, " "))
+	text = strings.TrimSpace(spaces.ReplaceAllString(text, " "))
+	text = commaDecimal.ReplaceAllString(text, "$1.$2")
+	return strings.TrimRight(leadingMarks.ReplaceAllString(text, ""), ", ")
 }
 
 // cleanAmount drops a zero whole part ("0 1/2") and trailing zeros of decimals the content

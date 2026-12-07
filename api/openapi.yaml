@@ -748,12 +748,13 @@ components:
             the member reviews. groceryItemId names a household item whose name matches itemName.
           items:
             type: object
-            required: [sourceText, quantity, preparation, optional, itemName, groceryItemId, groceryItem]
+            required: [sourceText, quantity, preparation, optional, displayNote, itemName, groceryItemId, groceryItem]
             properties:
               sourceText: { type: string }
               quantity: { $ref: "#/components/schemas/RecipeQuantity" }
               preparation: { type: [string, "null"] }
               optional: { type: boolean }
+              displayNote: { type: [string, "null"], description: "What the line says in parentheses or after a slash, such as a second measurement." }
               itemName: { type: string, description: "The line's item as written, for searching grocery items." }
               groceryItemId: { type: [integer, "null"] }
               groceryItem: { type: [string, "null"] }

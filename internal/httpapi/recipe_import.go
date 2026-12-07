@@ -42,6 +42,7 @@ type importIngredient struct {
 	Quantity      recipeQuantity `json:"quantity"`
 	Preparation   *string        `json:"preparation"`
 	Optional      bool           `json:"optional"`
+	DisplayNote   *string        `json:"displayNote"`
 	ItemName      string         `json:"itemName"`
 	GroceryItemID *int64         `json:"groceryItemId"`
 	GroceryItem   *string        `json:"groceryItem"`
@@ -121,6 +122,7 @@ func (server *Server) importIngredient(request *http.Request, text string) (impo
 		Quantity:    importQuantity(line.Quantity),
 		Preparation: optionalText(line.Preparation),
 		Optional:    line.Optional,
+		DisplayNote: optionalText(line.Note),
 		ItemName:    ingredientline.ItemName(line.Name),
 	}
 	if ingredient.ItemName == "" {

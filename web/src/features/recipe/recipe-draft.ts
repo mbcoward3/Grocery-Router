@@ -160,6 +160,7 @@ export function draftFromImport(imported: RecipeImport): RecipeDraft {
         quantity: quantityDraft(ingredient.quantity),
         preparation: ingredient.preparation ?? '',
         optional: ingredient.optional,
+        displayNote: ingredient.displayNote ?? '',
         item: ingredient.groceryItemId === null
           ? { kind: 'none' }
           : { kind: 'existing', id: ingredient.groceryItemId, name: ingredient.groceryItem ?? ingredient.itemName },

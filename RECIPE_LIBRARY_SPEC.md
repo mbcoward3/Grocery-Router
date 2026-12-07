@@ -158,7 +158,9 @@ unsaved draft:
 - Each line is read deterministically (`internal/ingredientline`, owner decision 2026-12-07): a
   leading amount (whole, decimal, fraction, unicode fraction, mixed number, or a range such as
   "2 to 3"), a unit from the unit vocabulary by its common spellings, a package such as
-  "1 (15 ounce) can", the preparation after the first comma, and "optional". A line with no
+  "1 (15 ounce) can", the preparation after the first comma, "optional", and a second measurement or
+  parenthetical ("1 cup/240 ml", "(warm)") as the display note; cases follow Tandoor's parser
+  tests. A line with no
   leading amount is unspecified; an amount with no unit counts each. The rest is the item name.
   The line names an existing household grocery item only when that item's name equals the item
   name, ignoring case and a plural "s"; otherwise the item search starts from the name. Nothing
