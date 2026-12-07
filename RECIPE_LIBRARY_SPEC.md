@@ -125,6 +125,15 @@ needs no catalog slice: the new recipe is an ordinary household recipe.
 hand**. Both open the Recipe edit screen in create mode (`/recipes/new`). Nothing is stored until
 Save, and Cancel discards the draft. There are no partially saved or server-side drafts.
 
+**One editor.** Create mode is the existing Recipe edit screen, not a second form. The editor
+(`RecipeEditor` in `web/src/features/recipe/recipe-edit-page.tsx`) takes a starting draft and a
+save action instead of a stored recipe, and both modes use the same sections, line editor, item
+picker, step editor, field errors and draft conversion (`recipe-draft.ts`). Only these differ:
+where the draft comes from (stored recipe, import, or empty), which endpoint Save calls (`PUT` or
+`POST`), where Cancel returns to, and the import's link field and failure message ahead of the
+form. The server likewise shares one request body, one validation and one write path between edit
+and create.
+
 **From a link.** The member pastes an HTTPS URL.
 `POST /api/v2/households/{householdID}/recipes/import` fetches that one page and returns an
 unsaved draft:
