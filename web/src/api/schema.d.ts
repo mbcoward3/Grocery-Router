@@ -74,7 +74,7 @@ export interface paths {
         put?: never;
         /**
          * Read a recipe page into an unsaved draft.
-         * @description Fetches one public HTTPS page and reads its Schema.org recipe data into a draft for the Recipe edit screen. Nothing is stored. Ingredient lines carry only their text: the member picks each line's grocery item and amount before saving with createRecipe.
+         * @description Reads a page's Schema.org recipe data into a draft for the Recipe edit screen: fetched from url, or taken from page, the JSON-LD blocks a member's browser read from the page they have open (for sites that refuse server requests). Send exactly one. Nothing is stored. Ingredient lines carry only their text: the member picks each line's grocery item and amount before saving with createRecipe.
          */
         post: operations["importRecipe"];
         delete?: never;
@@ -916,7 +916,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    url: string;
+                    url?: string;
+                    page?: {
+                        /** @description The page's canonical or current address. */
+                        url: string;
+                        /** @description The text of each application/ld+json script on the page. */
+                        jsonLd: string[];
+                    };
                 };
             };
         };

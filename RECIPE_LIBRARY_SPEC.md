@@ -156,6 +156,24 @@ unsaved draft:
   reason (for example "the site refused the request" or "no recipe found on this page") and offers
   **Enter by hand** with the link kept as the source.
 
+**From the browser** (owner, 2026-12-07). Some sites, Allrecipes among them, refuse the server's
+request (HTTP 403) but show the page to the member. For those, the member reads the page in their
+own browser and hands it to the app:
+
+- The New recipe screen offers a **Send to Grocery Router** bookmarklet (drag to the bookmarks
+  bar, or copy) and the script for an iPhone Shortcut in Safari's Share menu, both built for the
+  app's own origin.
+- On a recipe page, either one collects the text of every `application/ld+json` script (dropping
+  `review`, `reviews`, `comment` and `video` properties, which can be large) and the page's
+  canonical address, and opens `/recipes/new#import=<base64url JSON>`. The fragment never reaches
+  a server. The app moves it into session storage at startup, so it survives signing in.
+- The New recipe screen sends it as `POST .../recipes/import` with `page: {url, jsonLd}` instead
+  of `url`. The server fetches nothing: it reads the blocks with the same extraction and the same
+  draft rules as an import by link, and the source is the same (publisher, else host; the page's
+  address). Blocks that could not have come from a script element are refused.
+- This does not get around a site's refusal from the server: the member's own browser reads a
+  page the site chose to show them, and nothing is crawled.
+
 **By hand.** The editor opens empty: one ingredient section named "Ingredients" with one empty
 line, and one empty step. Source: relationship `source`, attribution the household name, and the
 link when one was carried from a failed import.
@@ -216,6 +234,8 @@ the catalog slice each needs has merged, so they can name real tables and keys.
   per ingredient, and stores nothing.
 - A refused or failed import, a page with no recipe, or a link to a private address stores
   nothing and says why.
+- Recipe data sent from the member's browser opens the same draft without any server fetch, and
+  survives signing in.
 - Saving a valid draft, imported or entered by hand, creates exactly one verified household recipe
   that Generate, swap and add can use at once. An invalid draft or a name already in use creates
   nothing and names the field.

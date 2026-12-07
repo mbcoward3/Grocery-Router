@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // The mock API imports one page, refuses another, and creates the recipe it is sent.
 async function setup(page: Page) {
   const creates: Record<string, unknown>[] = []
+  const imports: unknown[] = []
   let created: Record<string, unknown> | null = null
   await page.route('**/api/v2/**', async (route) => {
     const request = route.request()
@@ -11,8 +12,9 @@ async function setup(page: Page) {
       return route.fulfill({ json: { user: { displayName: 'Cook' }, households: [{ householdID: 'test', householdName: 'Coward', role: 'owner' }] } })
     }
     if (path.endsWith('/recipes/import')) {
-      const { url } = request.postDataJSON() as { url: string }
-      if (url.includes('blocked')) {
+      const body = request.postDataJSON() as { url?: string; page?: { url: string; jsonLd: string[] } }
+      imports.push(body)
+      if (body.url?.includes('blocked')) {
         return route.fulfill({ status: 422, json: { error: { code: 'fetch_refused', message: 'The site refused the request (HTTP 403). Enter the recipe by hand instead.' } } })
       }
       return route.fulfill({ json: {
@@ -47,7 +49,7 @@ async function setup(page: Page) {
     if (path.endsWith('/week/current')) return route.fulfill({ json: { id: 1, startsOn: '2026-11-08', endsOn: null, recipes: [] } })
     return route.fulfill({ json: {} })
   })
-  return { creates }
+  return { creates, imports }
 }
 
 test('importing a link fills the editor, and the edited recipe is saved', async ({ page }) => {
@@ -110,4 +112,41 @@ test('cancel leaves a new recipe unsaved', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page).toHaveURL(/\/recipes$/)
   expect(creates).toHaveLength(0)
+})
+
+test('a recipe sent from the browser opens in the editor', async ({ page }) => {
+  const { imports } = await setup(page)
+  const handoff = { url: 'https://www.example.com/chili', jsonLd: ['{"@type":"Recipe","name":"Simple Chili"}'] }
+  const encoded = Buffer.from(JSON.stringify(handoff)).toString('base64url')
+  await page.goto(`/recipes/new#import=${encoded}`)
+  await expect(page.getByRole('heading', { name: 'Simple Chili' })).toBeVisible()
+  expect(imports).toEqual([{ page: handoff }])
+  expect(new URL(page.url()).hash).toBe('')
+})
+
+test('the setup offers the bookmarklet for this app', async ({ page }) => {
+  await setup(page)
+  await page.goto('/recipes/new')
+  const bookmark = page.getByRole('link', { name: 'Send to Grocery Router' })
+  await expect(bookmark).toHaveAttribute('href', /^javascript:/)
+  await expect(bookmark).toHaveAttribute('href', new RegExp(new URL(page.url()).origin.replace(/[.:/]/g, '\\$&')))
+})
+
+test('the bookmarklet on a recipe page sends it to the app', async ({ page }) => {
+  const { imports } = await setup(page)
+  await page.goto('/recipes/new')
+  const code = await page.getByRole('link', { name: 'Send to Grocery Router' }).getAttribute('href')
+  const reviews = Array.from({ length: 200 }, (_, index) => ({ '@type': 'Review', reviewBody: `Review ${index} `.repeat(40) }))
+  await page.route('https://recipes.example.test/**', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<html><head><link rel="canonical" href="https://recipes.example.test/chili">
+      <script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: 'Simple Chili', recipeIngredient: ['1 lb beef'], review: reviews })}</script>
+      </head><body>Chili</body></html>`,
+  }))
+  await page.goto('https://recipes.example.test/chili?utm=x')
+  await page.evaluate((source) => { new Function(source)() }, (code ?? '').replace(/^javascript:/, ''))
+  await expect(page.getByRole('heading', { name: 'Simple Chili' })).toBeVisible()
+  const sent = imports[0] as { page: { url: string; jsonLd: string[] } }
+  expect(sent.page.url).toBe('https://recipes.example.test/chili')
+  expect(JSON.parse(sent.page.jsonLd[0] ?? '{}')).toEqual({ '@type': 'Recipe', name: 'Simple Chili', recipeIngredient: ['1 lb beef'] })
 })

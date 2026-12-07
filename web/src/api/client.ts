@@ -116,8 +116,8 @@ export function createRecipe(recipe: RecipeCreate): Promise<RecipeDetail> {
 
 // importRecipe reads a recipe page into an unsaved draft. A failure throws an ApiRequestError
 // whose message says why.
-export function importRecipe(url: string): Promise<RecipeImport> {
-  return request(householdPath('/recipes/import'), { method: 'POST', body: JSON.stringify({ url }) })
+export function importRecipe(from: { url: string } | { page: { url: string; jsonLd: string[] } }): Promise<RecipeImport> {
+  return request(householdPath('/recipes/import'), { method: 'POST', body: JSON.stringify(from) })
 }
 
 export async function getCurrentWeek(): Promise<Week | null> {

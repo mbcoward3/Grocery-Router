@@ -85,7 +85,7 @@ func New(fetcher Fetcher) *Importer {
 
 // Import fetches rawURL and returns its first Schema.org recipe as a draft. Failures are *Error.
 func (importer *Importer) Import(ctx context.Context, rawURL string) (Draft, error) {
-	target, err := pageURL(rawURL)
+	target, err := linkURL(rawURL)
 	if err != nil {
 		return Draft{}, &Error{Kind: KindInvalidURL, Message: "Enter the full https:// link to a recipe page.", Err: err}
 	}
@@ -103,6 +103,50 @@ func (importer *Importer) Import(ctx context.Context, rawURL string) (Draft, err
 	if err != nil {
 		return Draft{}, &Error{Kind: KindFailed, Message: "The page could not be read.", Err: err}
 	}
+	url := result.CanonicalURL
+	if url == "" {
+		url = response.FinalURL
+	}
+	return draftFrom(result, url)
+}
+
+// MaxPageBlocks bounds how many JSON-LD blocks a browser handoff may send.
+const MaxPageBlocks = 50
+
+// FromPage reads recipe data a member's browser sent from the page they have open (the
+// "Send to Grocery Router" bookmarklet or Shortcut, RECIPE_LIBRARY_SPEC §3.9). Nothing is
+// fetched: blocks are the page's JSON-LD scripts, read with the same extraction as an import
+// by link, and pageURL is where the page says it lives. Failures are *Error.
+func FromPage(pageURL string, blocks []string) (Draft, error) {
+	target, err := linkURL(pageURL)
+	if err != nil {
+		return Draft{}, &Error{Kind: KindInvalidURL, Message: "The page's address is not an https:// link.", Err: err}
+	}
+	if len(blocks) == 0 || len(blocks) > MaxPageBlocks {
+		return Draft{}, &Error{Kind: KindNoRecipe, Message: "No recipe was found on this page. The site may not publish recipe data; enter it by hand instead."}
+	}
+	var page strings.Builder
+	page.WriteString("<!doctype html><html><head>")
+	for _, block := range blocks {
+		// A block came from inside a script element, so it cannot contain a closing tag; one that
+		// does was not sent by a browser and is refused.
+		if strings.Contains(strings.ToLower(block), "</script") {
+			return Draft{}, &Error{Kind: KindNoRecipe, Message: "The recipe data sent from this page could not be read."}
+		}
+		page.WriteString(`<script type="application/ld+json">`)
+		page.WriteString(block)
+		page.WriteString("</script>")
+	}
+	page.WriteString("</head><body></body></html>")
+	result, err := extract.Extract([]byte(page.String()), target.String(), siteHosts(target.Hostname()))
+	if err != nil {
+		return Draft{}, &Error{Kind: KindNoRecipe, Message: "The recipe data sent from this page could not be read.", Err: err}
+	}
+	return draftFrom(result, target.String())
+}
+
+// draftFrom reads the first recipe node of an extraction as a draft from pageURL.
+func draftFrom(result extract.Result, pageURL string) (Draft, error) {
 	if len(result.Nodes) == 0 {
 		return Draft{}, &Error{Kind: KindNoRecipe, Message: "No recipe was found on this page. The site may not publish recipe data; enter it by hand instead."}
 	}
@@ -110,18 +154,17 @@ func (importer *Importer) Import(ctx context.Context, rawURL string) (Draft, err
 	if err != nil {
 		return Draft{}, &Error{Kind: KindNoRecipe, Message: "The recipe on this page could not be read.", Err: err}
 	}
-	draft.URL = result.CanonicalURL
-	if draft.URL == "" {
-		draft.URL = response.FinalURL
-	}
+	draft.URL = pageURL
 	if draft.Attribution == "" {
-		draft.Attribution = strings.TrimPrefix(target.Hostname(), "www.")
+		if parsed, err := url.Parse(pageURL); err == nil {
+			draft.Attribution = strings.TrimPrefix(parsed.Hostname(), "www.")
+		}
 	}
 	return draft, nil
 }
 
 // pageURL trims a pasted link and drops its fragment, which never reaches the server.
-func pageURL(raw string) (*url.URL, error) {
+func linkURL(raw string) (*url.URL, error) {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return nil, err
@@ -155,7 +198,7 @@ func fetchError(err error) error {
 func statusError(status int) error {
 	switch status {
 	case 401, 403, 429, 451:
-		return &Error{Kind: KindRefused, Message: fmt.Sprintf("The site refused the request (HTTP %d). Enter the recipe by hand instead.", status)}
+		return &Error{Kind: KindRefused, Message: fmt.Sprintf("The site refused the request (HTTP %d). Open the recipe in your browser and use Send to Grocery Router, or enter it by hand.", status)}
 	case 404, 410:
 		return &Error{Kind: KindFailed, Message: fmt.Sprintf("The page was not found (HTTP %d). Check the link.", status)}
 	default:

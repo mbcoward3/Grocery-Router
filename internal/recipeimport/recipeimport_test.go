@@ -128,3 +128,43 @@ func TestImportFailuresSayWhy(t *testing.T) {
 		})
 	}
 }
+
+func TestFromPageReadsBrowserBlocks(t *testing.T) {
+	blocks := []string{
+		`{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}`,
+		`[{"@type":["Recipe"],"name":"Turkish Eggs (Çılbır)","recipeIngredient":["2 large eggs","1 cup Greek yogurt"],
+		  "recipeInstructions":[{"@type":"HowToStep","text":"Poach the eggs."}],"publisher":{"name":"Allrecipes"}}]`,
+	}
+	draft, err := recipeimport.FromPage("https://www.allrecipes.com/recipe/277194/turkish-eggs-cilbir/", blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if draft.Name != "Turkish Eggs (Çılbır)" || len(draft.IngredientLines) != 2 || draft.Attribution != "Allrecipes" ||
+		draft.URL != "https://www.allrecipes.com/recipe/277194/turkish-eggs-cilbir/" {
+		t.Fatalf("draft = %#v", draft)
+	}
+}
+
+func TestFromPageRefusesBadInput(t *testing.T) {
+	recipe := `{"@type":"Recipe","name":"X","recipeIngredient":["1 egg"]}`
+	cases := []struct {
+		name   string
+		url    string
+		blocks []string
+		kind   recipeimport.Kind
+	}{
+		{"not https", "http://example.com/x", []string{recipe}, recipeimport.KindInvalidURL},
+		{"no blocks", "https://example.com/x", nil, recipeimport.KindNoRecipe},
+		{"no recipe", "https://example.com/x", []string{`{"@type":"WebPage"}`}, recipeimport.KindNoRecipe},
+		{"script break-out", "https://example.com/x", []string{recipe + `</script><script>`}, recipeimport.KindNoRecipe},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := recipeimport.FromPage(tc.url, tc.blocks)
+			var importErr *recipeimport.Error
+			if !errors.As(err, &importErr) || importErr.Kind != tc.kind {
+				t.Fatalf("error = %v, want %s", err, tc.kind)
+			}
+		})
+	}
+}

@@ -690,6 +690,9 @@ select {
 .recipe-edit-source a { color: var(--accent-text); }
 .recipe-new-actions { display: flex; gap: 8px; }
 .recipe-new-hint { margin: 0; color: var(--muted); font-size: 13px; }
+.recipe-send-steps { display: grid; gap: 10px; }
+.recipe-send-steps h3 { margin: 6px 0 0; font-size: 13px; color: #dfe1e5; }
+ol.recipe-new-hint { padding-left: 20px; display: grid; gap: 4px; }
 .recipe-edit-footer { position: sticky; bottom: 0; margin-top: 18px; padding: 12px 0; display: flex; justify-content: flex-end; gap: 8px; background: linear-gradient(transparent, var(--background) 30%); }
 
 @media (max-width: 800px) {
