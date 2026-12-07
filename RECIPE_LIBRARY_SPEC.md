@@ -162,8 +162,11 @@ unsaved draft:
   parenthetical ("1 cup/240 ml", "(warm)") as the display note; cases follow Tandoor's parser
   tests. A line with no
   leading amount is unspecified; an amount with no unit counts each. The rest is the item name.
-  The line names an existing household grocery item only when that item's name equals the item
-  name, ignoring case and a plural "s"; otherwise the item search starts from the name. Nothing
+  The line names an existing household grocery item when, leaving out descriptors such as large,
+  fresh, unsalted or chopped, every word of the item's name is in the line's and both end in the
+  same noun ("unsalted butter" finds Butter, "garlic powder" does not find Garlic); the item
+  naming most of the line wins. A bare name also finds its one ground or dried form ("cumin"
+  finds Ground Cumin). Otherwise the item search starts from the name without descriptors. Nothing
   is created from the proposal, and the member reviews every line before saving.
 - Source: relationship `source`, attribution the page's publisher name (else its host), URL the
   page's canonical URL, checked on the household-local date.

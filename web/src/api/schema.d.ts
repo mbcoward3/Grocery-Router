@@ -543,7 +543,7 @@ export interface components {
             yield: string | null;
             handsOn: components["schemas"]["DurationRange"];
             unattended: components["schemas"]["DurationRange"];
-            /** @description Each recipeIngredient line as written, with what the server read from it: a proposal the member reviews. groceryItemId names a household item whose name matches itemName. */
+            /** @description Each recipeIngredient line as written, with what the server read from it: a proposal the member reviews. groceryItemId names the household item that itemName refers to, leaving out descriptors. */
             ingredients: {
                 sourceText: string;
                 quantity: components["schemas"]["RecipeQuantity"];

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/mbcoward3/grocery-router/internal/ingredientline"
 	"github.com/mbcoward3/grocery-router/internal/recipeimport"
@@ -90,12 +89,21 @@ func (server *Server) importRecipe(response http.ResponseWriter, request *http.R
 		Unattended: durationRange{MinimumMinutes: draft.UnattendedMinutes, MaximumMinutes: draft.UnattendedMinutes},
 		Source:     importSource{Attribution: optionalText(draft.Attribution), URL: optionalText(draft.URL)},
 	}
+	items, err := server.queries.ListGroceryItems(request.Context(), request.PathValue("householdID"))
+	if err != nil {
+		writeInternalError(response, request, err)
+		return
+	}
+	itemNames := make([]string, len(items))
+	for index, item := range items {
+		itemNames[index] = item.Name
+	}
 	body.Ingredients = make([]importIngredient, 0, len(draft.IngredientLines))
 	for _, text := range draft.IngredientLines {
-		ingredient, err := server.importIngredient(request, text)
-		if err != nil {
-			writeInternalError(response, request, err)
-			return
+		ingredient := importIngredientLine(text)
+		if index := ingredientline.MatchItem(ingredient.ItemName, itemNames); index >= 0 {
+			id, name := items[index].ID, items[index].Name
+			ingredient.GroceryItemID, ingredient.GroceryItem = &id, &name
 		}
 		body.Ingredients = append(body.Ingredients, ingredient)
 	}
@@ -113,11 +121,10 @@ func optionalText(value string) *string {
 	return &value
 }
 
-// importIngredient parses one line and names the household grocery item whose name it matches
-// exactly, ignoring case and a plural s. Anything less certain is left for the member.
-func (server *Server) importIngredient(request *http.Request, text string) (importIngredient, error) {
+// importIngredientLine reads one line into a proposal the member reviews.
+func importIngredientLine(text string) importIngredient {
 	line := ingredientline.Parse(text)
-	ingredient := importIngredient{
+	return importIngredient{
 		SourceText:  text,
 		Quantity:    importQuantity(line.Quantity),
 		Preparation: optionalText(line.Preparation),
@@ -125,29 +132,6 @@ func (server *Server) importIngredient(request *http.Request, text string) (impo
 		DisplayNote: optionalText(line.Note),
 		ItemName:    ingredientline.ItemName(line.Name),
 	}
-	if ingredient.ItemName == "" {
-		return ingredient, nil
-	}
-	matches, err := server.weeks.ForHousehold(request.PathValue("householdID")).SearchItems(request.Context(), ingredient.ItemName)
-	if err != nil {
-		return importIngredient{}, err
-	}
-	for _, match := range matches {
-		if match.GroceryItemID != 0 && sameItemName(match.Name, ingredient.ItemName) {
-			id, name := match.GroceryItemID, match.Name
-			ingredient.GroceryItemID, ingredient.GroceryItem = &id, &name
-			break
-		}
-	}
-	return ingredient, nil
-}
-
-func sameItemName(a, b string) bool {
-	a, b = strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b))
-	if len(a) > len(b) {
-		a, b = b, a
-	}
-	return b == a || b == a+"s" || b == a+"es"
 }
 
 func importQuantity(quantity ingredientline.Quantity) recipeQuantity {

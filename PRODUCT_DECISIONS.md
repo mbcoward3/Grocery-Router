@@ -1098,7 +1098,8 @@ by a household before they apply.
 Schema.org data from a link or by entering it by hand. Both fill the Recipe edit screen, and the
 member's save is the review. Import fetches one page with the catalog's safe fetcher and stores
 nothing until the save. Each line's amount, unit and preparation are read from its text as a
-proposal the member reviews; its grocery item is named only on an exact name match.
+proposal the member reviews; its grocery item is the household item it
+names once descriptors such as "large" or "unsalted" are left out.
 
 **Why:** Recipes can only be added through repository Markdown, which loads into an empty database
 only, so the running household cannot add any. Typing a whole recipe is slow, and most recipe sites

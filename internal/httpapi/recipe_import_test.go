@@ -39,7 +39,7 @@ func TestImportRecipeReturnsDraftAndStoresNothing(t *testing.T) {
 	fifteen := int64(15)
 	importer := &fakeImporter{draft: recipeimport.Draft{
 		Name: "Simple Chili", Yield: "8 servings", HandsOnMinutes: &fifteen,
-		IngredientLines:     []string{"1 pound ground beef", "2 large eggs, beaten", "1 (15 ounce) can kidney beans", "salt to taste"},
+		IngredientLines:     []string{"1 pound ground beef", "2 large eggs, beaten", "1 (15 ounce) can kidney beans", "salt to taste", "2 tablespoons unsalted butter"},
 		InstructionSections: []recipeimport.Section{{Name: "Method", Steps: []string{"Brown the beef."}}},
 		Attribution:         "Example Recipes", URL: "https://www.example-recipes.com/chili/",
 	}}
@@ -72,6 +72,9 @@ func TestImportRecipeReturnsDraftAndStoresNothing(t *testing.T) {
 	beans := ingredients[2].(map[string]any)["quantity"].(map[string]any)
 	if pkg := beans["package"].(map[string]any); pkg["type"] != "can" || pkg["size"] != "15" || pkg["unit"] != "oz" || beans["unit"] != nil {
 		t.Fatalf("beans quantity = %#v", beans)
+	}
+	if butter := ingredients[4].(map[string]any); butter["groceryItem"] != "Butter" {
+		t.Fatalf("butter = %#v", butter)
 	}
 	if salt := ingredients[3].(map[string]any); salt["quantity"].(map[string]any)["kind"] != "unspecified" {
 		t.Fatalf("salt = %#v", salt)

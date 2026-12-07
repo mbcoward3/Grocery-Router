@@ -86,7 +86,9 @@ var (
 	leadingMarks  = regexp.MustCompile(`^[\s,.\-–—|=+#*_•·]+`)
 	// alternateMeasure is a second measurement after the unit: "/140 grams" or "(210 grams)".
 	alternateMeasure = regexp.MustCompile(`^\s*(?:/\s*` + amountPattern + `\s*([a-zA-Z.]+(?:\s+oz)?)|\(\s*([^()]*)\))\s*`)
-	parenthetical    = regexp.MustCompile(`\s*\(([^()]*)\)`)
+	// servingPhrase ends an item name: "pepper to taste", "parsley for garnish".
+	servingPhrase = regexp.MustCompile(`(?i)\s+(?:to taste|for (?:serving|garnish|frying|greasing|topping)|as needed)\b.*$`)
+	parenthetical = regexp.MustCompile(`\s*\(([^()]*)\)`)
 )
 
 // Parse reads one ingredient line. A line without a leading amount ("salt to taste") gets an
@@ -118,15 +120,51 @@ func Parse(text string) Line {
 
 	rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest), "of "))
 	name, preparation, _ := strings.Cut(rest, ",")
+	for allDescriptors(name) && preparation != "" {
+		next, after, _ := strings.Cut(preparation, ",")
+		name, preparation = name+" "+strings.TrimSpace(next), after
+	}
+
 	for _, match := range parenthetical.FindAllStringSubmatch(name, -1) {
 		line.addNote(strings.TrimSpace(match[1]))
 	}
 	for _, match := range parenthetical.FindAllStringSubmatch(preparation, -1) {
 		line.addNote(strings.TrimSpace(match[1]))
 	}
-	line.Name = strings.TrimSpace(parenthetical.ReplaceAllString(name, ""))
+	name = strings.TrimSpace(parenthetical.ReplaceAllString(name, ""))
+	if match := servingPhrase.FindStringIndex(name); match != nil && match[0] > 0 {
+		phrase := strings.TrimSpace(name[match[0]:])
+		name = strings.TrimSpace(name[:match[0]])
+		if preparation == "" {
+			preparation = phrase
+		} else {
+			preparation = phrase + ", " + preparation
+		}
+	}
+	if line.Quantity.Unit == "each" {
+		words := strings.Fields(name)
+		if last := len(words) - 1; last > 0 {
+			if unit := trailingUnits[strings.ToLower(words[last])]; unit != "" {
+				line.Quantity.Unit, name = unit, strings.Join(words[:last], " ")
+			}
+		}
+	}
+	line.Name = name
 	line.Preparation = strings.Trim(strings.TrimSpace(parenthetical.ReplaceAllString(preparation, "")), ", ")
 	return line
+}
+
+// trailingUnits are units written after the item: "3 garlic cloves", "4 thyme sprigs".
+var trailingUnits = map[string]string{"clove": "clove", "cloves": "clove", "sprig": "sprig", "sprigs": "sprig"}
+
+func allDescriptors(text string) bool {
+	words := strings.Fields(text)
+	for _, word := range words {
+		if !isDescriptor(word) {
+			return false
+		}
+	}
+	return len(words) > 0
 }
 
 func (line *Line) addNote(note string) {
@@ -154,7 +192,7 @@ func readMeasure(rest string, quantity *Quantity) string {
 		}
 	}
 	word, remainder := firstWord(rest)
-	if sizeWords[word] || word == "big" {
+	if isDescriptor(word) {
 		if next, after := firstWord(remainder); unitAliases[next] != "" || packageTypes[next] != "" {
 			word, remainder = next, after
 		}
@@ -222,15 +260,105 @@ func cleanAmount(amount string) string {
 	return amount
 }
 
-// sizeWords describe an item without changing what is bought.
-var sizeWords = map[string]bool{"large": true, "medium": true, "small": true, "extra-large": true, "jumbo": true, "whole": true, "fresh": true}
+// descriptors describe an ingredient without changing which grocery item is bought: its size,
+// freshness, or how it is cut ("2 large eggs", "plain Greek yogurt", "boneless skinless chicken
+// breasts"). Words that do change the item, such as ground, dried, smoked or powder, are kept.
+var descriptors = map[string]bool{
+	"large": true, "medium": true, "small": true, "extra-large": true, "jumbo": true, "big": true,
+	"fresh": true, "freshly": true, "plain": true, "unsalted": true, "salted": true, "ripe": true,
+	"boneless": true, "skinless": true, "chopped": true, "minced": true, "cubed": true, "med": true,
+	"finely": true, "thinly": true, "coarsely": true, "roughly": true, "lightly": true, "or": true,
+	"diced": true, "sliced": true, "grated": true, "shredded": true, "packed": true,
+	"softened": true, "melted": true, "cold": true, "warm": true, "room-temperature": true,
+	"extra-virgin": true, "kosher": true, "organic": true, "good-quality": true, "store-bought": true,
+	"homemade": true, "about": true, "approximately": true,
+}
 
-// ItemName is the line's name without leading size words, for finding the grocery item
-// ("large eggs" finds "Eggs").
+// ItemName is the line's name without its leading and trailing descriptors, for finding or naming the grocery
+// item ("large eggs" finds "Eggs"; "petite diced tomatoes" keeps "diced"). A name of
+// descriptors only is kept as written.
 func ItemName(name string) string {
 	words := strings.Fields(name)
-	for len(words) > 1 && sizeWords[strings.ToLower(words[0])] {
+	for len(words) > 1 && isDescriptor(words[0]) {
 		words = words[1:]
 	}
+	for len(words) > 1 && isDescriptor(words[len(words)-1]) {
+		words = words[:len(words)-1]
+	}
 	return strings.Join(words, " ")
+}
+
+func isDescriptor(word string) bool {
+	return descriptors[strings.Trim(strings.ToLower(word), ",")]
+}
+
+// formWords name a form of an item that a line often leaves out: "cumin" for "Ground Cumin".
+var formWords = map[string]bool{"ground": true, "dried": true}
+
+// MatchItem returns the index of the grocery item a line's item name refers to, or -1. An item
+// matches when every word of its name appears in the line's name and both end in the same noun,
+// so "plain Greek yogurt" finds "Greek yogurt" and "unsalted butter" finds "Butter", while
+// "garlic powder" does not find "Garlic". Plurals match singulars. The item naming the most of
+// the line wins ("chicken breasts" prefers "Chicken breast" to "Chicken").
+func MatchItem(itemName string, items []string) int {
+	line := nameWords(ItemName(itemName))
+	if len(line) == 0 {
+		return -1
+	}
+	best, bestWords := -1, 0
+	formMatch, formMatches := -1, 0
+	for index, item := range items {
+		words := nameWords(ItemName(item))
+		if len(words) == 0 || words[len(words)-1] != line[len(line)-1] {
+			continue
+		}
+		if len(words) > bestWords && containsAll(line, words) {
+			best, bestWords = index, len(words)
+		}
+		if len(words) == len(line)+1 && formWords[words[0]] && containsAll(words, line) {
+			formMatch, formMatches = index, formMatches+1
+		}
+	}
+	if best < 0 && formMatches == 1 {
+		return formMatch
+	}
+	return best
+}
+
+func nameWords(name string) []string {
+	fields := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return r == ' ' || r == '-' || r == ',' || r == '(' || r == ')' || r == '/'
+	})
+	for index, word := range fields {
+		fields[index] = singular(word)
+	}
+	return fields
+}
+
+// singular is a plain English singular, enough to compare names: eggs, tomatoes, berries, leaves.
+func singular(word string) string {
+	switch {
+	case len(word) > 4 && strings.HasSuffix(word, "ies"):
+		return word[:len(word)-3] + "y"
+	case len(word) > 4 && strings.HasSuffix(word, "ves"):
+		return word[:len(word)-3] + "f"
+	case len(word) > 3 && (strings.HasSuffix(word, "oes") || strings.HasSuffix(word, "shes") || strings.HasSuffix(word, "ches")):
+		return word[:len(word)-2]
+	case len(word) > 3 && strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss"):
+		return word[:len(word)-1]
+	}
+	return word
+}
+
+func containsAll(words, wanted []string) bool {
+	have := make(map[string]bool, len(words))
+	for _, word := range words {
+		have[word] = true
+	}
+	for _, word := range wanted {
+		if !have[word] {
+			return false
+		}
+	}
+	return true
 }

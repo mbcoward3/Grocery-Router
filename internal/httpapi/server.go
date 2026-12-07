@@ -749,9 +749,19 @@ func quantityText(
 		return &value
 	}
 	if unitSymbol.Valid {
-		amount += " " + unitSymbol.String
+		symbol := unitSymbol.String
+		if singular, ok := singularUnitSymbols[symbol]; ok && kind != "range" && minNumerator.Int64 <= minDenominator.Int64 {
+			symbol = singular
+		}
+		amount += " " + symbol
 	}
 	return &amount
+}
+
+// singularUnitSymbols are the counted units whose symbol is a plural noun: "1 clove", not
+// "1 cloves".
+var singularUnitSymbols = map[string]string{
+	"slices": "slice", "cloves": "clove", "leaves": "leaf", "bunches": "bunch", "sprigs": "sprig",
 }
 
 // lineQuantityText joins a row's amounts that cannot be added exactly ("8 cloves + 1 tbsp") and

@@ -186,8 +186,9 @@ recipe occurrence and ingredient. `internal/database/migrations/` is the schema 
   browser's headers; the catalog crawler never does), and reads its first Schema.org recipe into an unsaved draft: name, image,
   yield, hands-on time from `prepTime`, unattended time from `cookTime`, one ingredient line per
   `recipeIngredient`, and the steps. Each line's amount, unit or package, preparation and
-  "optional" are read from its text, and it names a household grocery item only on an exact name
-  match; otherwise the item search starts from the name as written. Nothing is stored, and the
+  "optional" are read from its text, and it names the household grocery item it matches once
+  descriptors such as "large" or "unsalted" are left out ("unsalted butter" finds Butter);
+  otherwise the item search starts from that name. Nothing is stored, and the
   member reviews every line before saving. A refused or failed fetch, or a page
   with no recipe data, says why and offers entering by hand with the link kept as the source.
 
