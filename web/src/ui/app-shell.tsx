@@ -25,9 +25,11 @@ export function AppShell() {
           ? 'History'
           : pathname === '/settings'
             ? 'Settings'
-            : pathname.endsWith('/edit')
-              ? 'Edit recipe'
-              : 'Recipe detail'
+            : pathname === '/recipes/new'
+              ? 'New recipe'
+              : pathname.endsWith('/edit')
+                ? 'Edit recipe'
+                : 'Recipe detail'
 
   return (
     <div className="app-shell">

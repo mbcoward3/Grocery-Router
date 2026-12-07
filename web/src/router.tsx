@@ -9,6 +9,7 @@ import { AppShell } from './ui/app-shell'
 import { GroceriesPage } from './features/groceries/groceries-page'
 import { HistoricalWeekPage, HistoryPage } from './features/history/history-page'
 import { RecipeEditPage } from './features/recipe/recipe-edit-page'
+import { RecipeNewPage } from './features/recipe/recipe-new-page'
 import { RecipePage } from './features/recipe/recipe-page'
 import { RecipesPage } from './features/recipes/recipes-page'
 import { SettingsPage } from './features/settings/settings-page'
@@ -76,6 +77,12 @@ const recipeRoute = createRoute({
   component: RecipePage,
 })
 
+const recipeNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/recipes/new',
+  component: RecipeNewPage,
+})
+
 const recipeEditRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/recipes/$recipeId/edit',
@@ -107,6 +114,7 @@ const routeTree = rootRoute.addChildren([
   historyRoute,
   historicalWeekRoute,
   recipeRoute,
+  recipeNewRoute,
   recipeEditRoute,
   settingsRoute,
 ])

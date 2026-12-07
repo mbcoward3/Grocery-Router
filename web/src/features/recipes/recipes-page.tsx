@@ -54,7 +54,10 @@ export function RecipesPage() {
           <h1 id="recipes-heading">Recipes</h1>
           <p>Browse the household collection or find a recipe by name.</p>
         </div>
-        <span className="corpus-count">{total} {total === 1 ? 'recipe' : 'recipes'}</span>
+        <div className="page-actions">
+          <span className="corpus-count">{total} {total === 1 ? 'recipe' : 'recipes'}</span>
+          <Link className="button primary" to="/recipes/new"><PlusIcon /> New recipe</Link>
+        </div>
       </header>
 
       <label className="recipe-search">

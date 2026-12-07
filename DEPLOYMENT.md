@@ -13,6 +13,7 @@ The application is packaged as one container containing the Go API, built React 
 - Session signing key: `GROCERY_ROUTER_AUTH_SESSION_SECRET` (base64url, at least 32 decoded bytes)
 - Active verified-email policy: `GROCERY_ROUTER_AUTH_BOOTSTRAP_USERS` (owner JSON)
 - Health endpoint: `GET /healthz`
+- Outbound HTTPS: importing a recipe from a link (`POST /recipes/import`) fetches the member's page from the pod. Egress to public hosts on port 443 must be allowed, or every import fails with "The site could not be reached". The fetcher refuses private and loopback addresses itself and ignores proxy settings.
 
 The server fails startup if authentication configuration is absent or inconsistent. HTTPS deployments use host-only `__Host-` cookies; only an explicit localhost origin receives distinct non-secure development cookie names. There is no authentication-disabled mode.
 

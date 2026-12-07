@@ -61,7 +61,9 @@ store-ordered grocery checklist.
 - **Groceries** (`/groceries`). The current plan's checklist (§5). With no plan it points to the
   last list in History and to starting a new plan.
 - **Recipes** (`/recipes`). Every verified recipe alphabetically, with instant name search (kept in
-  the URL, so returning from a recipe keeps it), time and yield, and "add to plan".
+  the URL, so returning from a recipe keeps it), time and yield, "add to plan", and **New recipe**.
+- **New recipe** (`/recipes/new`). Import from a link or **Enter by hand**; both continue in the
+  Recipe edit screen, and nothing is stored until Save (§9).
 - **History** (`/history`). Past plans, newest first, with meal and checked-grocery counts. A past
   plan shows its meals and its retained checklist (checked, unchecked, removed, manual, and
   adjusted rows), and offers **Reopen this plan** (§4).
@@ -166,7 +168,7 @@ recipe occurrence and ingredient. `internal/database/migrations/` is the schema 
   content at true-up. 24 recipes are approved under `corpus/recipes/`; Chicken and Dumplings is
   explicitly excluded. Evidence is archived under `archive/`.
 - Recipe lifecycle: draft → reviewable → verified. Verified recipes cannot be edited in place.
-- A household's recipes are loaded once, into an empty database (`corpus-ingest`, or `bootstrap`
+- A household's starter recipes are loaded once, into an empty database (`corpus-ingest`, or `bootstrap`
   at container start). Nothing at startup changes them afterwards.
 - **Editing a recipe** (`PUT /recipes/{id}`, RECIPE_LIBRARY_SPEC §3.3). A save is validated with
   the same content rules as the bootstrap and applies at once in one transaction: the recipe
@@ -175,6 +177,16 @@ recipe occurrence and ingredient. `internal/database/migrations/` is the schema 
   keeps its ID and key. An invalid save changes nothing and names each rejected field. When the
   current plan contains the recipe, its meals show the new fields and its list is rebuilt, with
   checked, removed, and adjusted rows carried by item (§5). Past plans never change (§4).
+- **Adding a recipe** (`POST /recipes`, RECIPE_LIBRARY_SPEC §3.9). The same body, validation and
+  write path as an edit, plus a source: the page's publisher and link for an import (checked on the
+  household-local date), otherwise the household. The recipe is created verified by the saving
+  member and is selectable at once. Its key is its name's slug, made unique in the household.
+- **Importing from a link** (`POST /recipes/import`). Fetches one public HTTPS page with the
+  catalog's safe fetcher and reads its first Schema.org recipe into an unsaved draft: name, image,
+  yield, hands-on time from `prepTime`, unattended time from `cookTime`, one ingredient line per
+  `recipeIngredient` (text only), and the steps. Nothing is stored. The member picks each line's
+  grocery item and amount; nothing is inferred from the text. A refused or failed fetch, or a page
+  with no recipe data, says why and offers entering by hand with the link kept as the source.
 
 ## 10. Stack and commands
 
@@ -192,4 +204,3 @@ tests check every response against it. Commands and setup: [`README.md`](README.
 - [`SUBSTITUTIONS_SPEC.md`](SUBSTITUTIONS_SPEC.md): household substitution groups (direction only).
 - The rest of the recipe library: archiving household recipes, item mapping, and followed catalog
   recipes (#55, approved; history snapshots #56 and household editing #57 are built).
-- Adding a household recipe from a link or by hand (RECIPE_LIBRARY_SPEC §3.9, proposed).

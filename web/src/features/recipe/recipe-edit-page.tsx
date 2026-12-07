@@ -3,12 +3,14 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ApiRequestError,
+  createRecipe,
   editRecipe,
   getRecipe,
   getStoreSections,
   searchGroceryItems,
   type GroceryItemMatch,
   type RecipeDetail,
+  type RecipeImportSource,
   type StoreSection,
 } from '../../api/client'
 import { CloseIcon, PlusIcon } from '../../ui/icons'
@@ -47,29 +49,39 @@ export function RecipeEditPage() {
       </div>
     )
   }
-  return <RecipeEditor recipe={query.data} />
+  return <RecipeEditor initial={draftFromRecipe(query.data)} mode={{ kind: 'edit', recipe: query.data }} />
 }
 
 type Problems = Record<string, string[]>
 
-function RecipeEditor({ recipe }: { recipe: RecipeDetail }) {
+/**
+ * What the shared editor saves: an existing recipe (edit) or a new one with its source
+ * (create, RECIPE_LIBRARY_SPEC §3.9). Everything else about the editor is the same.
+ */
+export type EditorMode =
+  | { kind: 'edit'; recipe: RecipeDetail }
+  | { kind: 'create'; source: RecipeImportSource | null; onCancel: () => void }
+
+export function RecipeEditor({ initial, mode }: { initial: RecipeDraft; mode: EditorMode }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const [draft, setDraft] = useState<RecipeDraft>(() => draftFromRecipe(recipe))
+  const [draft, setDraft] = useState<RecipeDraft>(initial)
   const [problems, setProblems] = useState<Problems>({})
   const sections = useQuery({ queryKey: ['store-sections'], queryFn: getStoreSections })
   const form = useRef<HTMLFormElement>(null)
 
   const mutation = useMutation({
-    mutationFn: () => editRecipe(recipe.id, editFromDraft(draft)),
+    mutationFn: () => (mode.kind === 'edit'
+      ? editRecipe(mode.recipe.id, editFromDraft(draft))
+      : createRecipe({ ...editFromDraft(draft), source: mode.source })),
     onSuccess: async (saved) => {
-      queryClient.setQueryData(['recipes', recipe.id], saved)
+      queryClient.setQueryData(['recipes', saved.id], saved)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['recipes'] }),
         queryClient.invalidateQueries({ queryKey: ['week'] }),
         queryClient.invalidateQueries({ queryKey: ['grocery-items'] }),
       ])
-      await navigate({ to: '/recipes/$recipeId', params: { recipeId: String(recipe.id) } })
+      await navigate({ to: '/recipes/$recipeId', params: { recipeId: String(saved.id) } })
     },
     onError: (error) => {
       if (error instanceof ApiRequestError && error.fields.length > 0) setProblems(groupProblems(error.fields))
@@ -111,14 +123,28 @@ function RecipeEditor({ recipe }: { recipe: RecipeDetail }) {
   const storeSections = sections.data?.sections ?? []
   return (
     <form className="recipe-edit" ref={form} onSubmit={submit} noValidate aria-labelledby="recipe-edit-heading">
-      <Link className="recipe-back" to="/recipes/$recipeId" params={{ recipeId: String(recipe.id) }}>
-        <span aria-hidden="true">←</span> {recipe.name}
-      </Link>
+      {mode.kind === 'edit'
+        ? (
+          <Link className="recipe-back" to="/recipes/$recipeId" params={{ recipeId: String(mode.recipe.id) }}>
+            <span aria-hidden="true">←</span> {mode.recipe.name}
+          </Link>
+        )
+        : <Link className="recipe-back" to="/recipes"><span aria-hidden="true">←</span> Recipes</Link>}
       <header className="recipe-edit-header">
         <div>
-          <div className="eyebrow">Edit recipe</div>
+          <div className="eyebrow">{mode.kind === 'edit' ? 'Edit recipe' : 'New recipe'}</div>
           <h1 id="recipe-edit-heading">{draft.name.trim() || 'Untitled recipe'}</h1>
-          <p>Saving applies at once and counts as the household’s approval. Past plans keep what they showed.</p>
+          <p>
+            {mode.kind === 'edit'
+              ? 'Saving applies at once and counts as the household’s approval. Past plans keep what they showed.'
+              : 'Saving adds it to your recipes at once and counts as the household’s approval.'}
+          </p>
+          {mode.kind === 'create' && mode.source?.url && (
+            <p className="recipe-edit-source">
+              From <a href={mode.source.url} target="_blank" rel="noreferrer">{mode.source.attribution ?? mode.source.url}</a>.
+              Pick each ingredient’s grocery item and amount before saving.
+            </p>
+          )}
         </div>
       </header>
 
@@ -132,6 +158,7 @@ function RecipeEditor({ recipe }: { recipe: RecipeDetail }) {
 
       <section className="edit-panel" aria-labelledby="edit-details-heading">
         <h2 id="edit-details-heading">Details</h2>
+        <FieldProblems messages={messagesFor(problems, 'source', true)} />
         <TextField label="Name" value={draft.name} onChange={(name) => update({ name })} problems={messagesFor(problems, 'name')} />
         <TextField label="Image URL" value={draft.imageUrl} onChange={(imageUrl) => update({ imageUrl })} problems={messagesFor(problems, 'imageUrl')} type="url" />
         <TextField label="Yield" value={draft.yield} onChange={(value) => update({ yield: value })} problems={messagesFor(problems, 'yield')} placeholder="Serves 4" />
@@ -201,7 +228,9 @@ function RecipeEditor({ recipe }: { recipe: RecipeDetail }) {
       </section>
 
       <footer className="recipe-edit-footer">
-        <Link className="button" to="/recipes/$recipeId" params={{ recipeId: String(recipe.id) }}>Cancel</Link>
+        {mode.kind === 'edit'
+          ? <Link className="button" to="/recipes/$recipeId" params={{ recipeId: String(mode.recipe.id) }}>Cancel</Link>
+          : <button className="button" type="button" onClick={mode.onCancel}>Cancel</button>}
         <button className="button primary" type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Save recipe'}</button>
       </footer>
     </form>

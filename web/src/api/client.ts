@@ -104,6 +104,22 @@ export function editRecipe(recipeId: number, edit: RecipeEdit): Promise<RecipeDe
   return request(householdPath(`/recipes/${recipeId}`), { method: 'PUT', body: JSON.stringify(edit) })
 }
 
+export type RecipeCreate = components['schemas']['RecipeCreate']
+export type RecipeImport = components['schemas']['RecipeImport']
+export type RecipeImportSource = components['schemas']['RecipeImportSource']
+
+// createRecipe adds a household recipe. A rejected save throws an ApiRequestError whose fields
+// name each problem.
+export function createRecipe(recipe: RecipeCreate): Promise<RecipeDetail> {
+  return request(householdPath('/recipes'), { method: 'POST', body: JSON.stringify(recipe) })
+}
+
+// importRecipe reads a recipe page into an unsaved draft. A failure throws an ApiRequestError
+// whose message says why.
+export function importRecipe(url: string): Promise<RecipeImport> {
+  return request(householdPath('/recipes/import'), { method: 'POST', body: JSON.stringify({ url }) })
+}
+
 export async function getCurrentWeek(): Promise<Week | null> {
   try {
     return await request(householdPath('/week/current'))

@@ -25,7 +25,7 @@ const allrecipesLike = `<!doctype html><html><head>
 </head><body>Simple Chili</body></html>`
 
 func TestFromPageReadsRecipe(t *testing.T) {
-	network := fetchtest.New(t, http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+	network := fetchtest.New(t, http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = response.Write([]byte(allrecipesLike))
 	}), "www.example-recipes.com")
@@ -106,7 +106,7 @@ func TestImportFailuresSayWhy(t *testing.T) {
 		{"redirect to another site", "https://www.example-recipes.com/x", func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "https://elsewhere.example.net/x", http.StatusFound)
 		}, nil, recipeimport.KindRefused},
-		{"private address", "https://www.example-recipes.com/x", func(w http.ResponseWriter, _ *http.Request) {
+		{"private address", "https://www.example-recipes.com/x", func(http.ResponseWriter, *http.Request) {
 			t.Error("a private address was contacted")
 		}, func(network *fetchtest.Network) { network.Resolver.Set("www.example-recipes.com", "10.0.0.7") }, recipeimport.KindRefused},
 	}

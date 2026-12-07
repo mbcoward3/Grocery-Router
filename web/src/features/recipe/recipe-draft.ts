@@ -1,4 +1,4 @@
-import type { RecipeDetail, RecipeEdit, RecipeIngredientEdit, RecipeQuantity, ShoppingMode } from '../../api/client'
+import type { RecipeDetail, RecipeEdit, RecipeImport, RecipeIngredientEdit, RecipeQuantity, ShoppingMode } from '../../api/client'
 
 // The unit vocabulary the server accepts (internal/ingest/units.go). Units have no runtime write
 // path, so the editor lists them here instead of fetching them.
@@ -78,8 +78,10 @@ export function emptyLine(): LineDraft {
   }
 }
 
+const minutesText = (value: number | null) => (value === null ? '' : String(value))
+
 export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
-  const minutes = (value: number | null) => (value === null ? '' : String(value))
+  const minutes = minutesText
   return {
     name: recipe.name,
     imageUrl: recipe.imageUrl ?? '',
@@ -120,6 +122,42 @@ export function draftFromRecipe(recipe: RecipeDetail): RecipeDraft {
   }
 }
 
+/** A blank recipe: one ingredient section with one empty line, and one empty step. */
+export function emptyDraft(): RecipeDraft {
+  return {
+    name: '', imageUrl: '', yield: '', handsOnMin: '', handsOnMax: '', unattendedMin: '', unattendedMax: '',
+    ingredientSections: [{ key: draftKey(), name: 'Ingredients', lines: [emptyLine()] }],
+    instructionSections: [{ key: draftKey(), name: 'Method', steps: [{ key: draftKey(), instruction: '' }] }],
+  }
+}
+
+/**
+ * A draft from an imported page. Each ingredient line keeps its text as written; its grocery
+ * item and amount are left for the member, since nothing is inferred from the text.
+ */
+export function draftFromImport(imported: RecipeImport): RecipeDraft {
+  const blank = emptyDraft()
+  return {
+    name: imported.name,
+    imageUrl: imported.imageUrl ?? '',
+    yield: imported.yield ?? '',
+    handsOnMin: minutesText(imported.handsOn.minimumMinutes),
+    handsOnMax: minutesText(imported.handsOn.maximumMinutes),
+    unattendedMin: minutesText(imported.unattended.minimumMinutes),
+    unattendedMax: minutesText(imported.unattended.maximumMinutes),
+    ingredientSections: imported.ingredientLines.length === 0
+      ? blank.ingredientSections
+      : [{ key: draftKey(), name: 'Ingredients', lines: imported.ingredientLines.map((sourceText) => ({ ...emptyLine(), sourceText })) }],
+    instructionSections: imported.instructionSections.length === 0
+      ? blank.instructionSections
+      : imported.instructionSections.map((section) => ({
+        key: draftKey(),
+        name: section.name,
+        steps: section.steps.map((instruction) => ({ key: draftKey(), instruction })),
+      })),
+  }
+}
+
 function optionalText(value: string): string | null {
   return value === '' ? null : value
 }
@@ -144,7 +182,7 @@ function quantityEdit(quantity: QuantityDraft): RecipeQuantity {
   }
 }
 
-/** The PUT body that saves a draft. Validation is the server's: it names each rejected field. */
+/** The body that saves a draft, new or edited. Validation is the server's: it names each rejected field. */
 export function editFromDraft(draft: RecipeDraft): RecipeEdit {
   return {
     name: draft.name,

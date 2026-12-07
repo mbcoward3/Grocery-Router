@@ -50,7 +50,33 @@ export interface paths {
         /** List every verified recipe eligible for selection. */
         get: operations["listRecipes"];
         put?: never;
-        post?: never;
+        /**
+         * Add a household recipe.
+         * @description Creates a household recipe from content entered by hand or imported from a link, with the same validation as an edit. The save is the household's approval: the recipe is created verified by the signed-in member and is selectable at once. Its key is its name's slug, made unique within the household. Invalid content creates nothing and returns 422 naming each rejected field.
+         */
+        post: operations["createRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdID}/recipes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdID: components["parameters"]["HouseholdID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a recipe page into an unsaved draft.
+         * @description Fetches one public HTTPS page and reads its Schema.org recipe data into a draft for the Recipe edit screen. Nothing is stored. Ingredient lines carry only their text: the member picks each line's grocery item and amount before saving with createRecipe.
+         */
+        post: operations["importRecipe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -482,16 +508,48 @@ export interface components {
             yield: string | null;
             handsOn: components["schemas"]["DurationRange"];
             unattended: components["schemas"]["DurationRange"];
-            ingredientSections: {
-                name: string;
-                ingredients: components["schemas"]["RecipeIngredientEdit"][];
+            ingredientSections: components["schemas"]["RecipeIngredientSectionEdit"][];
+            instructionSections: components["schemas"]["RecipeInstructionSectionEdit"][];
+        };
+        RecipeIngredientSectionEdit: {
+            name: string;
+            ingredients: components["schemas"]["RecipeIngredientEdit"][];
+        };
+        RecipeInstructionSectionEdit: {
+            name: string;
+            steps: {
+                instruction: string;
             }[];
+        };
+        /** @description A new recipe's complete content, as RecipeEdit, plus its source. A null source or blank attribution names the household; a link is recorded as checked today. */
+        RecipeCreate: {
+            name: string;
+            imageUrl: string | null;
+            yield: string | null;
+            handsOn: components["schemas"]["DurationRange"];
+            unattended: components["schemas"]["DurationRange"];
+            ingredientSections: components["schemas"]["RecipeIngredientSectionEdit"][];
+            instructionSections: components["schemas"]["RecipeInstructionSectionEdit"][];
+            source: null | components["schemas"]["RecipeImportSource"];
+        };
+        RecipeImportSource: {
+            attribution: string | null;
+            url: string | null;
+        };
+        /** @description An unsaved draft read from a recipe page. Times are whole minutes; absent values are null. */
+        RecipeImport: {
+            name: string;
+            imageUrl: string | null;
+            yield: string | null;
+            handsOn: components["schemas"]["DurationRange"];
+            unattended: components["schemas"]["DurationRange"];
+            /** @description Each recipeIngredient line as written. */
+            ingredientLines: string[];
             instructionSections: {
                 name: string;
-                steps: {
-                    instruction: string;
-                }[];
+                steps: string[];
             }[];
+            source: components["schemas"]["RecipeImportSource"];
         };
         /** @description One ingredient line. It names an existing household grocery item (groceryItemId) or a new one (newGroceryItem). */
         RecipeIngredientEdit: {
@@ -804,6 +862,86 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdID: components["parameters"]["HouseholdID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeCreate"];
+            };
+        };
+        responses: {
+            /** @description The new recipe. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeDetail"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            /** @description The content was rejected; nothing was stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRecipe"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    importRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdID: components["parameters"]["HouseholdID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The unsaved draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeImport"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            /** @description The page could not be imported: invalid_url, fetch_refused (the site refused or the address is not public), fetch_failed, or no_recipe. The message says why. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             500: components["responses"]["InternalError"];
         };
     };
