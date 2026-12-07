@@ -256,3 +256,9 @@ SELECT EXISTS (
 SELECT EXISTS (
     SELECT 1 FROM recipes WHERE household_id = sqlc.arg(household_id) AND key = sqlc.arg(key)
 );
+
+-- name: ListIngredientMappings :many
+-- Every recipe line the household has mapped to a grocery item: what import learns from.
+SELECT ri.source_text, ri.grocery_item_id::BIGINT AS grocery_item_id
+FROM recipe_ingredients AS ri
+WHERE ri.household_id = sqlc.arg(household_id) AND ri.grocery_item_id IS NOT NULL;

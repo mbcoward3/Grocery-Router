@@ -160,7 +160,7 @@ var trailingUnits = map[string]string{"clove": "clove", "cloves": "clove", "spri
 func allDescriptors(text string) bool {
 	words := strings.Fields(text)
 	for _, word := range words {
-		if !isDescriptor(word) {
+		if !isDescriptor(word) && !protected[strings.ToLower(word)] {
 			return false
 		}
 	}
@@ -260,69 +260,164 @@ func cleanAmount(amount string) string {
 	return amount
 }
 
-// descriptors describe an ingredient without changing which grocery item is bought: its size,
-// freshness, or how it is cut ("2 large eggs", "plain Greek yogurt", "boneless skinless chicken
-// breasts"). Words that do change the item, such as ground, dried, smoked or powder, are kept.
+// descriptors describe an ingredient without changing which grocery item is bought: its size or
+// how it is cut ("2 large eggs", "finely chopped onion"). Shredded, sliced, diced and grated are
+// not among them: they are forms bought as such. Descriptors are dropped from the front and end
+// of an item name.
 var descriptors = map[string]bool{
-	"large": true, "medium": true, "small": true, "extra-large": true, "jumbo": true, "big": true,
-	"fresh": true, "freshly": true, "plain": true, "unsalted": true, "salted": true, "ripe": true,
-	"boneless": true, "skinless": true, "chopped": true, "minced": true, "cubed": true, "med": true,
-	"finely": true, "thinly": true, "coarsely": true, "roughly": true, "lightly": true, "or": true,
-	"diced": true, "sliced": true, "grated": true, "shredded": true, "packed": true,
+	"large": true, "medium": true, "med": true, "small": true, "extra-large": true, "jumbo": true,
+	"big": true, "freshly": true, "plain": true, "ripe": true, "chopped": true, "minced": true,
+	"cubed": true, "packed": true,
 	"softened": true, "melted": true, "cold": true, "warm": true, "room-temperature": true,
-	"extra-virgin": true, "kosher": true, "organic": true, "good-quality": true, "store-bought": true,
-	"homemade": true, "about": true, "approximately": true,
+	"finely": true, "thinly": true, "coarsely": true, "roughly": true, "lightly": true,
+	"organic": true, "good-quality": true, "store-bought": true, "homemade": true, "about": true,
+	"approximately": true, "or": true,
 }
 
-// ItemName is the line's name without its leading and trailing descriptors, for finding or naming the grocery
-// item ("large eggs" finds "Eggs"; "petite diced tomatoes" keeps "diced"). A name of
+// protected words change what is bought and are never dropped (CATALOG_INGEST_SPEC §5.7):
+// "unsalted butter" is not Butter. They still count as describing words when a line puts them
+// before a comma ("boneless, skinless chicken thighs").
+var protected = map[string]bool{
+	"fresh": true, "dried": true, "frozen": true, "canned": true, "whole": true, "ground": true,
+	"sweetened": true, "unsweetened": true, "salted": true, "unsalted": true, "raw": true,
+	"cooked": true, "boneless": true, "bone-in": true, "skin-on": true, "skinless": true,
+	"low-sodium": true, "kosher": true,
+}
+
+// ItemName is the line's name without its leading and trailing descriptors, for finding or naming
+// the grocery item ("large eggs" finds "Eggs"; "petite diced tomatoes" keeps "diced"). A name of
 // descriptors only is kept as written.
 func ItemName(name string) string {
 	words := strings.Fields(name)
 	for len(words) > 1 && isDescriptor(words[0]) {
 		words = words[1:]
 	}
-	for len(words) > 1 && isDescriptor(words[len(words)-1]) {
+	for len(words) > 1 && (isDescriptor(words[len(words)-1]) || forms[singular(strings.ToLower(words[len(words)-1]))] != "") {
 		words = words[:len(words)-1]
 	}
 	return strings.Join(words, " ")
+}
+
+// forms are cuts sold as such ("shredded cheese", "sliced pepperoncini"). Before the item they
+// are part of it; after it ("onion, sliced") they are preparation. A line measured in slices
+// asks for the sliced form.
+var forms = map[string]string{
+	"sliced": "sliced", "slice": "sliced", "shredded": "shredded", "diced": "diced", "grated": "grated",
 }
 
 func isDescriptor(word string) bool {
 	return descriptors[strings.Trim(strings.ToLower(word), ",")]
 }
 
-// formWords name a form of an item that a line often leaves out: "cumin" for "Ground Cumin".
-var formWords = map[string]bool{"ground": true, "dried": true}
+// Item is a household grocery item a line can name.
+type Item struct {
+	ID   int64
+	Name string
+}
 
-// MatchItem returns the index of the grocery item a line's item name refers to, or -1. An item
-// matches when every word of its name appears in the line's name and both end in the same noun,
-// so "plain Greek yogurt" finds "Greek yogurt" and "unsalted butter" finds "Butter", while
-// "garlic powder" does not find "Garlic". Plurals match singulars. The item naming the most of
-// the line wins ("chicken breasts" prefers "Chicken breast" to "Chicken").
-func MatchItem(itemName string, items []string) int {
-	line := nameWords(ItemName(itemName))
-	if len(line) == 0 {
-		return -1
+// Mapping is a line the household already mapped: its text as written and the item chosen.
+type Mapping struct {
+	SourceText string
+	ItemID     int64
+}
+
+// Matcher proposes the grocery item for a line. It first uses what the household already
+// decided: a line whose item name reads the same as one already mapped gets that line's item
+// (most often chosen; a tie decides nothing). Otherwise every word of an item's name must be in
+// the line's and both must end in the same noun, so "Roma tomatoes" finds Tomato while "garlic
+// powder" never finds Garlic; the item naming most of the line wins.
+type Matcher struct {
+	items   []Item
+	byID    map[int64]Item
+	learned map[string]int64
+}
+
+// NewMatcher learns from the household's mapped lines.
+func NewMatcher(items []Item, mappings []Mapping) *Matcher {
+	matcher := &Matcher{items: items, byID: make(map[int64]Item, len(items)), learned: map[string]int64{}}
+	for _, item := range items {
+		matcher.byID[item.ID] = item
 	}
-	best, bestWords := -1, 0
-	formMatch, formMatches := -1, 0
-	for index, item := range items {
-		words := nameWords(ItemName(item))
-		if len(words) == 0 || words[len(words)-1] != line[len(line)-1] {
+	votes := map[string]map[int64]int{}
+	for _, mapping := range mappings {
+		if _, ok := matcher.byID[mapping.ItemID]; !ok {
 			continue
 		}
-		if len(words) > bestWords && containsAll(line, words) {
-			best, bestWords = index, len(words)
+		key := LineKey(mapping.SourceText)
+		if key == "" {
+			continue
 		}
-		if len(words) == len(line)+1 && formWords[words[0]] && containsAll(words, line) {
-			formMatch, formMatches = index, formMatches+1
+		if votes[key] == nil {
+			votes[key] = map[int64]int{}
+		}
+		votes[key][mapping.ItemID]++
+	}
+	for key, counts := range votes {
+		best, bestCount, tied := int64(0), 0, false
+		for id, count := range counts {
+			switch {
+			case count > bestCount:
+				best, bestCount, tied = id, count, false
+			case count == bestCount:
+				tied = true
+			}
+		}
+		if !tied {
+			matcher.learned[key] = best
 		}
 	}
-	if best < 0 && formMatches == 1 {
-		return formMatch
+	return matcher
+}
+
+// LineKey is how a line's item reads once amounts, units, preparation, notes, descriptors, case
+// and plurals are set aside: "2-3 tbsp Mayo" and "mayo, to taste" are both "mayo".
+func LineKey(sourceText string) string {
+	return strings.Join(nameWords(ItemName(Parse(sourceText).Name)), " ")
+}
+
+// Match proposes the item for one line, by its text as written.
+func (matcher *Matcher) Match(sourceText string) (Item, bool) {
+	key := LineKey(sourceText)
+	if key == "" {
+		return Item{}, false
 	}
-	return best
+	if id, ok := matcher.learned[key]; ok {
+		return matcher.byID[id], true
+	}
+	parsed := Parse(sourceText)
+	line := strings.Fields(key)
+	noun := head(line)
+	// The form a line asks for may sit in its unit or preparation: "8 slices cheddar",
+	// "cheddar, shredded".
+	if parsed.Quantity.Unit == "slice" {
+		line = append(line, "sliced")
+	}
+	for _, word := range nameWords(parsed.Preparation) {
+		if form := forms[word]; form != "" {
+			line = append(line, form)
+		}
+	}
+	best, bestWords := Item{}, 0
+	for _, item := range matcher.items {
+		words := nameWords(ItemName(item.Name))
+		if len(words) == 0 || len(words) <= bestWords || head(words) != noun {
+			continue
+		}
+		if containsAll(line, words) {
+			best, bestWords = item, len(words)
+		}
+	}
+	return best, bestWords > 0
+}
+
+// head is a name's noun: its last word that is not a form ("Cheddar Cheese Slices" is cheese).
+func head(words []string) string {
+	for index := len(words) - 1; index >= 0; index-- {
+		if forms[words[index]] == "" {
+			return words[index]
+		}
+	}
+	return ""
 }
 
 func nameWords(name string) []string {
@@ -331,6 +426,9 @@ func nameWords(name string) []string {
 	})
 	for index, word := range fields {
 		fields[index] = singular(word)
+		if form := forms[fields[index]]; form != "" {
+			fields[index] = form
+		}
 	}
 	return fields
 }

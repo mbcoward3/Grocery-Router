@@ -1098,8 +1098,8 @@ by a household before they apply.
 Schema.org data from a link or by entering it by hand. Both fill the Recipe edit screen, and the
 member's save is the review. Import fetches one page with the catalog's safe fetcher and stores
 nothing until the save. Each line's amount, unit and preparation are read from its text as a
-proposal the member reviews; its grocery item is the household item it
-names once descriptors such as "large" or "unsalted" are left out.
+proposal the member reviews; its grocery item is proposed from the
+household's earlier mappings, then by name rules.
 
 **Why:** Recipes can only be added through repository Markdown, which loads into an empty database
 only, so the running household cannot add any. Typing a whole recipe is slow, and most recipe sites
@@ -1115,6 +1115,11 @@ blocks.
 Every importer the owner compared (Mealie, Tandoor, RecipeSage, Paprika) reads amounts from
 ingredient lines, and a blank amount on every line made import feel broken (owner, 2026-12-07). The
 reading is deterministic and lives on the server so the catalog can reuse it.
+
+The app reduces every line to the item it is bought as, a household judgment ("Flour" is
+All-Purpose Flour; "oleo or butter" is the household's provolone). The owner asked for that
+judgment to be codified so it extends (2026-12-07): the household's own mapped lines are the rules,
+so each saved recipe teaches the next import, and its reviewed recipes are the scoreboard.
 
 **Consequence:** After v1 the PDF no longer bounds the household's recipes: this partly supersedes
 D015, which still describes the initial corpus. The running app makes outbound requests to pages a

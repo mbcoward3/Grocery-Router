@@ -89,20 +89,16 @@ func (server *Server) importRecipe(response http.ResponseWriter, request *http.R
 		Unattended: durationRange{MinimumMinutes: draft.UnattendedMinutes, MaximumMinutes: draft.UnattendedMinutes},
 		Source:     importSource{Attribution: optionalText(draft.Attribution), URL: optionalText(draft.URL)},
 	}
-	items, err := server.queries.ListGroceryItems(request.Context(), request.PathValue("householdID"))
+	matcher, err := server.ingredientMatcher(request)
 	if err != nil {
 		writeInternalError(response, request, err)
 		return
 	}
-	itemNames := make([]string, len(items))
-	for index, item := range items {
-		itemNames[index] = item.Name
-	}
 	body.Ingredients = make([]importIngredient, 0, len(draft.IngredientLines))
 	for _, text := range draft.IngredientLines {
 		ingredient := importIngredientLine(text)
-		if index := ingredientline.MatchItem(ingredient.ItemName, itemNames); index >= 0 {
-			id, name := items[index].ID, items[index].Name
+		if item, ok := matcher.Match(text); ok {
+			id, name := item.ID, item.Name
 			ingredient.GroceryItemID, ingredient.GroceryItem = &id, &name
 		}
 		body.Ingredients = append(body.Ingredients, ingredient)
@@ -119,6 +115,28 @@ func optionalText(value string) *string {
 		return nil
 	}
 	return &value
+}
+
+// ingredientMatcher learns from every line the household has already mapped to an item.
+func (server *Server) ingredientMatcher(request *http.Request) (*ingredientline.Matcher, error) {
+	householdID := request.PathValue("householdID")
+	rows, err := server.queries.ListGroceryItems(request.Context(), householdID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]ingredientline.Item, len(rows))
+	for index, row := range rows {
+		items[index] = ingredientline.Item{ID: row.ID, Name: row.Name}
+	}
+	mapped, err := server.queries.ListIngredientMappings(request.Context(), householdID)
+	if err != nil {
+		return nil, err
+	}
+	mappings := make([]ingredientline.Mapping, len(mapped))
+	for index, row := range mapped {
+		mappings[index] = ingredientline.Mapping{SourceText: row.SourceText, ItemID: row.GroceryItemID}
+	}
+	return ingredientline.NewMatcher(items, mappings), nil
 }
 
 // importIngredientLine reads one line into a proposal the member reviews.

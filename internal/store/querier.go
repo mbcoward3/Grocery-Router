@@ -106,6 +106,8 @@ type Querier interface {
 	ListIngestSiteSitemaps(ctx context.Context) ([]IngestSiteSitemap, error)
 	ListIngestSites(ctx context.Context) ([]IngestSite, error)
 	ListIngestSourceNodesForEvidence(ctx context.Context, evidenceID int64) ([]IngestSourceNode, error)
+	// Every recipe line the household has mapped to a grocery item: what import learns from.
+	ListIngredientMappings(ctx context.Context, householdID string) ([]ListIngredientMappingsRow, error)
 	ListIngredientSections(ctx context.Context, arg ListIngredientSectionsParams) ([]RecipeIngredientSection, error)
 	ListInstructionSections(ctx context.Context, arg ListInstructionSectionsParams) ([]RecipeInstructionSection, error)
 	ListOpenIngestSitePauses(ctx context.Context) ([]IngestSitePause, error)

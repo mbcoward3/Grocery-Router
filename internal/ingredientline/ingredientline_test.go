@@ -54,30 +54,50 @@ func TestParse(t *testing.T) {
 }
 
 func TestItemName(t *testing.T) {
-	for name, want := range map[string]string{"large eggs": "eggs", "boneless skinless chicken breasts": "chicken breasts", "large": "large", "ground beef": "ground beef", "petite diced tomatoes": "petite diced tomatoes", "finely chopped pickles": "pickles", "Onion sliced": "Onion"} {
+	for name, want := range map[string]string{
+		"large eggs": "eggs", "boneless skinless chicken breasts": "boneless skinless chicken breasts",
+		"large": "large", "petite diced tomatoes": "petite diced tomatoes", "finely chopped pickles": "pickles",
+		"Onion sliced": "Onion", "unsalted butter": "unsalted butter",
+	} {
 		if got := ingredientline.ItemName(name); got != want {
 			t.Errorf("ItemName(%q) = %q, want %q", name, got, want)
 		}
 	}
 }
 
-func TestMatchItem(t *testing.T) {
-	items := []string{"Garlic", "Butter", "Greek Yogurt", "Eggs", "Chicken", "Chicken Breast", "Tomato", "Onion", "Ground Beef", "Fresh Dill",
-		"Ground Cumin", "Dried Oregano", "Kosher Salt", "Pickles", "Cheddar Cheese", "Brown Sugar", "Olive Oil", "Sesame Oil"}
+func TestMatcher(t *testing.T) {
+	names := []string{"Garlic", "Butter", "Unsalted Butter", "Greek Yogurt", "Eggs", "Chicken", "Chicken Breast",
+		"Tomato", "Onion", "Ground Beef", "Mayonnaise", "All-Purpose Flour", "Hamburger Buns", "Sandwich Buns", "Olive Oil", "Brown Sugar"}
+	items := make([]ingredientline.Item, len(names))
+	id := map[string]int64{}
+	for index, name := range names {
+		items[index] = ingredientline.Item{ID: int64(index + 1), Name: name}
+		id[name] = int64(index + 1)
+	}
+	matcher := ingredientline.NewMatcher(items, []ingredientline.Mapping{
+		{SourceText: "2-3 tbsp mayo", ItemID: id["Mayonnaise"]},
+		{SourceText: "Flour", ItemID: id["All-Purpose Flour"]},
+		{SourceText: "1/4 cup flour", ItemID: id["All-Purpose Flour"]},
+		{SourceText: "Buns", ItemID: id["Hamburger Buns"]},
+		{SourceText: "buns", ItemID: id["Sandwich Buns"]},
+	})
 	for line, want := range map[string]string{
-		"garlic": "Garlic", "unsalted butter": "Butter", "plain whole-milk Greek yogurt": "Greek Yogurt",
-		"large eggs": "Eggs", "boneless skinless chicken breasts": "Chicken Breast", "tomatoes": "Tomato",
-		"yellow onion": "Onion", "lean ground beef": "Ground Beef", "dill": "Fresh Dill", "whole chicken": "Chicken",
-		"garlic powder": "", "chicken broth": "", "beef": "Ground Beef", "garlic butter": "Butter",
-		"cumin": "Ground Cumin", "oregano": "Dried Oregano", "salt": "Kosher Salt", "finely chopped pickles": "Pickles",
-		"shredded cheddar cheese": "Cheddar Cheese", "sugar": "", "oil": "",
+		// Learned from the household's own lines.
+		"1 cup Mayo": "Mayonnaise", "2 cups all purpose flour": "All-Purpose Flour", "3 cups flour, sifted": "All-Purpose Flour",
+		// A tie between earlier choices decides nothing.
+		"4 buns": "",
+		// Rules.
+		"1 clove garlic": "Garlic", "2 tablespoons unsalted butter, melted": "Unsalted Butter", "1 tbsp butter": "Butter",
+		"1 cup plain Greek yogurt": "Greek Yogurt", "2 large eggs": "Eggs", "2 chicken breasts": "Chicken Breast",
+		"3 Roma tomatoes": "Tomato", "1 yellow onion, diced": "Onion", "1 lb lean ground beef": "Ground Beef",
+		"1 tsp garlic powder": "", "2 cups chicken broth": "", "1 tsp sugar": "", "2 tbsp oil": "",
 	} {
 		got := ""
-		if index := ingredientline.MatchItem(line, items); index >= 0 {
-			got = items[index]
+		if item, ok := matcher.Match(line); ok {
+			got = item.Name
 		}
 		if got != want {
-			t.Errorf("MatchItem(%q) = %q, want %q", line, got, want)
+			t.Errorf("Match(%q) = %q, want %q", line, got, want)
 		}
 	}
 }

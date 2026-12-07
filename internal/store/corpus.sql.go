@@ -799,6 +799,41 @@ func (q *Queries) ListGroceryItems(ctx context.Context, householdID string) ([]L
 	return items, nil
 }
 
+const listIngredientMappings = `-- name: ListIngredientMappings :many
+SELECT ri.source_text, ri.grocery_item_id::BIGINT AS grocery_item_id
+FROM recipe_ingredients AS ri
+WHERE ri.household_id = $1 AND ri.grocery_item_id IS NOT NULL
+`
+
+type ListIngredientMappingsRow struct {
+	SourceText    string `db:"source_text" json:"source_text"`
+	GroceryItemID int64  `db:"grocery_item_id" json:"grocery_item_id"`
+}
+
+// Every recipe line the household has mapped to a grocery item: what import learns from.
+func (q *Queries) ListIngredientMappings(ctx context.Context, householdID string) ([]ListIngredientMappingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listIngredientMappings, householdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIngredientMappingsRow{}
+	for rows.Next() {
+		var i ListIngredientMappingsRow
+		if err := rows.Scan(&i.SourceText, &i.GroceryItemID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIngredientSections = `-- name: ListIngredientSections :many
 SELECT ris.id, ris.recipe_id, ris.name, ris.position, ris.household_id FROM recipe_ingredient_sections ris
 JOIN recipes r ON r.id = ris.recipe_id
